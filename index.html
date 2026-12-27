@@ -388,7 +388,13 @@
       }
       .tut-prompt b { color: #b81720; }
       .tut-prompt em { color: #5a4e46; font-style: normal; font-size: 0.74rem; }
-      .tut-progress { display: flex; gap: 0.32rem; margin-top: 0.42rem; }
+      .tut-subhint {
+        margin-top: 0.24rem;
+        font-size: 0.7rem; font-weight: 800; color: #9c4a00;
+        min-height: 0.9rem;
+      }
+      .tut-subhint.is-warn { color: #c81d25; }
+      .tut-progress { display: flex; gap: 0.32rem; margin-top: 0.36rem; }
       .tut-seg { flex: 1; height: 6px; border: 1.5px solid #1e1b1d; background: #e3d8c1; }
       .tut-seg.is-done { background: #2ed573; }
       .tut-seg.is-active { background: #ffbe3b; }
@@ -413,6 +419,7 @@
           <span class="tut-skip">[TAB] SKIP TUTORIAL</span>
         </div>
         <p id="tut-prompt" class="tut-prompt"></p>
+        <p id="tut-subhint" class="tut-subhint"></p>
         <div class="tut-progress" aria-hidden="true">
           <span class="tut-seg" data-seg="1"></span>
           <span class="tut-seg" data-seg="2"></span>

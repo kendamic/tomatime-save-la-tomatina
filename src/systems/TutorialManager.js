@@ -20,7 +20,6 @@ function makeTrainingTagTexture() {
   ctx.fillStyle = '#1e1b1d';
   ctx.fillText('TRAINING THUG', 96, 19);
 
-  // Crisp downward pointer tip
   ctx.fillStyle = '#ffe033';
   ctx.beginPath();
   ctx.moveTo(86, 34);
@@ -41,32 +40,39 @@ const TUTORIAL_STEPS = [
   {
     step: 1,
     title: 'SPEED SLIDE',
-    prompt: 'Step on red tomato paint & press <kbd>SHIFT</kbd> to SLIDE (or <kbd>SPACE x2</kbd> to Double Jump)',
+    prompt: 'Run on the red paint &amp; press <kbd>SHIFT</kbd> to SLIDE (or <kbd>SPACE x2</kbd> Double Jump)',
+    subhint: 'Red tomato paint boosts your speed &amp; slide glide!',
   },
   {
     step: 2,
     title: 'SLOW-MO CATCH',
-    prompt: 'Hold <kbd>R-CLICK / E</kbd> for SLOW-MO &amp; press <kbd>L-CLICK</kbd> to CATCH the glowing <b>HARD TOMATO</b>!',
+    prompt: 'Hold <kbd>R-CLICK / E</kbd> for SLOW-MO, then <kbd>L-CLICK</kbd> to CATCH the glowing <b>HARD TOMATO</b>!',
+    subhint: 'Slow-Mo stays at 100% during training. Catch works with or without Slow-Mo!',
   },
   {
     step: 3,
     title: 'EAT FOR TOMA-RUSH!!',
-    prompt: 'Press <kbd>Q</kbd> to <b>EAT</b> the Hard Tomato and unleash <b>TOMA-RUSH!!</b> <em>(Only Hard Tomatoes are edible!)</em>',
+    prompt: 'Press <kbd>Q</kbd> to <b>EAT</b> the Hard Tomato -&gt; <b>TOMA-RUSH!!</b>',
+    subhint: 'Only glowing spiky Hard Tomatoes can be eaten!',
   },
   {
     step: 4,
     title: 'BASH THE THUG',
-    prompt: 'DASH into the thug with <kbd>SHIFT</kbd> (or throw with <kbd>L-CLICK</kbd>) to KO him! Avoid cyan <b>SOAP-BOMBS</b>!',
+    prompt: 'DASH into the Practice Thug with <kbd>SHIFT</kbd> to bash him!',
+    subhint: 'Any throw or slam also finishes him. Watch out for cyan SOAP-BOMBS later!',
   },
 ];
 
 /**
- * Fast, crystal-clear 4-step interactive street tutorial (Phase 5):
- * - Spawns 1 highlighted Practice Thug ~18u straight ahead of player spawn (Z = 350,
- *   12 clear units in front of the parked Water-Sweeper Bus!).
- * - Holds off all regular thugs & bus while player learns stress-free.
- * - Zero soft-locks: keeps lobbing forgiving Hard Tomatoes in Step 2 (and refills in Step 4 if needed).
- * - Cleans up Practice Thug & floating tag immediately on completion or [TAB] skip.
+ * Hardened, Soft-Lock-Proof 4-Step Interactive Street Tutorial:
+ * - Case 1: Throwing/losing Hard Tomato in Step 3 immediately resumes 2.0s lobs + updates hint!
+ * - Case 2: Catching a Hard Tomato auto-replaces any held soft cart tomato; Q on soft shows clear warn hint!
+ * - Case 3: Practice Thug is invulnerable to KO/death during Steps 1–3 (comedic flinch only!); 1-hit KO in Step 4!
+ * - Case 4: Guaranteed bright red paint strip pre-painted ahead of spawn; any SHIFT slide or Double Jump clears Step 1!
+ * - Case 5: Infinite 100% Slow-Mo stamina in Steps 1–3; slow 17 u/s forgiving lobs; catch works w/ or w/o Slow-Mo!
+ * - Case 6: TOMA-RUSH!! timer paused in Step 4 until Practice Thug is KO'd, then set cleanly to 3.5s!
+ * - Case 7: Temporary Z fence (minZ = 339.5) keeps player in opening training stretch facing Practice Thug;
+ *           removed instantly when Step 4 finishes or TAB is pressed!
  */
 export class TutorialManager {
   constructor(scene, textures, hud, sound) {
@@ -81,10 +87,13 @@ export class TutorialManager {
     this._marker = null;
     this._tagSprite = null;
     this._time = 0;
-    this._throwTimer = 0.7;
+    this._throwTimer = 0.6;
     this._advanceFlashTimer = 0;
     this._pendingStep = 0;
+    this._warnHintTimer = 0;
+    this._step3MissingHard = false;
     this._onComplete = null;
+    this.minPlayableZ = 339.5; // Keeps player cleanly in front of parked bus (Z=338 rear edge)
   }
 
   isActive() {
@@ -95,23 +104,30 @@ export class TutorialManager {
     return this.practiceThug;
   }
 
+  getMinPlayableZ() {
+    return this.active ? this.minPlayableZ : null;
+  }
+
   start(onComplete) {
     this.stop();
     this.active = true;
     this.step = 1;
     this._time = 0;
-    this._throwTimer = 0.7;
+    this._throwTimer = 0.6;
     this._advanceFlashTimer = 0;
     this._pendingStep = 0;
+    this._warnHintTimer = 0;
+    this._step3MissingHard = false;
     this._onComplete = onComplete;
 
-    // Spawn 1 highlighted Practice Thug straight ahead in the center lane (Z = 350)
+    // Spawn 1 highlighted Practice Thug straight ahead in center lane (Z = 350)
     const spawnPos = { x: 0, y: 0, z: PLAYER.SPAWN.z - 18 };
     this.practiceThug = new Thug(this.scene, this.textures, spawnPos, 999);
     this.practiceThug.root.name = 'PracticeTrainingThug';
-    this.practiceThug.root.rotation.y = 0; // Face +Z directly toward player at Z = 368!
+    this.practiceThug.root.rotation.y = 0;
+    this.practiceThug.tutorialProtected = true; // Invulnerable during Steps 1–3!
 
-    // Floating golden downward pixel arrow + "TRAINING THUG" sprite tag above head
+    // Floating golden downward pixel arrow + "TRAINING THUG" sprite tag
     const tagTex = makeTrainingTagTexture();
     const tagMat = new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthTest: false });
     this._tagSprite = new THREE.Sprite(tagMat);
@@ -131,15 +147,25 @@ export class TutorialManager {
 
   _pushStepUI(stepNum) {
     const def = TUTORIAL_STEPS[Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, stepNum - 1))];
-    this.hud.setTutorialStep(def.step, def.title, def.prompt);
+    this.hud.setTutorialStep(def.step, def.title, def.prompt, def.subhint.replace(/&amp;/g, '&'), false);
+  }
+
+  showSoftTomatoEatWarning() {
+    if (!this.active) return;
+    this._warnHintTimer = 2.6;
+    this.hud.setTutorialSubhint(
+      "Soft tomatoes can't be eaten — catch the glowing spiky HARD TOMATO from the thug!",
+      true
+    );
   }
 
   _advanceTo(nextStep) {
     if (!this.active || this._pendingStep > 0) return;
     if (this.sound) this.sound.playBandanaChime();
     this.hud.flashTutorialComplete();
-    this._advanceFlashTimer = 0.42;
+    this._advanceFlashTimer = 0.4;
     this._pendingStep = nextStep;
+    this._warnHintTimer = 0;
   }
 
   notifySlideOrDoubleJump() {
@@ -151,6 +177,10 @@ export class TutorialManager {
   notifyHardTomatoCaught() {
     if (this.active && this.step === 2 && this._pendingStep === 0) {
       this._advanceTo(3);
+    } else if (this.active && this.step === 3 && this._step3MissingHard) {
+      this._step3MissingHard = false;
+      this._warnHintTimer = 0;
+      this.hud.setTutorialSubhint('Nice catch! Now press [Q] to EAT it for TOMA-RUSH!!', false);
     }
   }
 
@@ -162,7 +192,7 @@ export class TutorialManager {
 
   notifyPracticeThugDefeated() {
     if (this.active && this.step === 4 && this._pendingStep === 0) {
-      this._advanceTo(5); // Complete tutorial!
+      this._advanceTo(5);
     }
   }
 
@@ -184,6 +214,7 @@ export class TutorialManager {
     this.active = false;
     this._pendingStep = 0;
     this._advanceFlashTimer = 0;
+    this._step3MissingHard = false;
     if (this.practiceThug) {
       if (this._tagSprite) {
         this._tagSprite.material.map?.dispose();
@@ -205,6 +236,14 @@ export class TutorialManager {
     if (!this.active) return;
     this._time += rawDelta;
 
+    if (this._warnHintTimer > 0) {
+      this._warnHintTimer = Math.max(0, this._warnHintTimer - rawDelta);
+      if (this._warnHintTimer <= 0 && !this._step3MissingHard) {
+        const def = TUTORIAL_STEPS[Math.max(0, Math.min(3, this.step - 1))];
+        this.hud.setTutorialSubhint(def.subhint.replace(/&amp;/g, '&'), false);
+      }
+    }
+
     // Smooth step checkmark flash delay before switching card text
     if (this._pendingStep > 0) {
       this._advanceFlashTimer -= rawDelta;
@@ -216,7 +255,12 @@ export class TutorialManager {
           return;
         }
         this.step = next;
-        this._throwTimer = 0.55;
+        this._throwTimer = this.step === 3 ? 0.8 : 0.45;
+        this._step3MissingHard = false;
+        // Unlock knockout strictly on Step 4 (invulnerable on Steps 1–3!)
+        if (this.practiceThug) {
+          this.practiceThug.tutorialProtected = this.step < 4;
+        }
         this._pushStepUI(this.step);
       }
     }
@@ -233,32 +277,60 @@ export class TutorialManager {
       this._tagSprite.position.y = 3.65 + bob;
     }
 
-    // Keep Practice Thug facing player cleanly
+    // Practice Thug flinch decay & always turns smoothly to face player!
     const pPos = player.getPosition();
     const tPos = this.practiceThug.root.position;
     if (!this.practiceThug.isEliminated() && !this.practiceThug.isStunned()) {
       this.practiceThug.root.rotation.y = Math.atan2(pPos.x - tPos.x, pPos.z - tPos.z);
+      if (this.practiceThug._flinchTimer > 0) {
+        this.practiceThug._flinchTimer = Math.max(0, this.practiceThug._flinchTimer - rawDelta);
+        this.practiceThug._bodyPivot.rotation.x = -0.34 * (this.practiceThug._flinchTimer / 0.3);
+        this.practiceThug._flashMat.opacity = (this.practiceThug._flinchTimer / 0.3) * 0.72;
+      } else {
+        this.practiceThug._bodyPivot.rotation.x = 0;
+        this.practiceThug._flashMat.opacity = 0;
+      }
     }
 
-    // If Practice Thug got KO'd or stunned in Step 4, finish tutorial immediately!
+    const holdingHard = player.isHoldingHardTomato();
+
+    // Case 1: In Step 3, detect if player threw / dunked / lost the Hard Tomato!
+    if (this.step === 3 && this._pendingStep === 0) {
+      if (!holdingHard && !this._step3MissingHard) {
+        this._step3MissingHard = true;
+        this._throwTimer = 0.65;
+        this.hud.setTutorialSubhint(
+          'You threw it! Catch the next glowing HARD TOMATO [L-CLICK], then press [Q] to EAT!',
+          true
+        );
+      } else if (holdingHard && this._step3MissingHard) {
+        this._step3MissingHard = false;
+        this.hud.setTutorialSubhint('Got it! Press [Q] to EAT the Hard Tomato -> TOMA-RUSH!!', false);
+      }
+    }
+
+    // Step 4 completion trigger: any KO or stun on Practice Thug finishes tutorial!
     if (this.step === 4 && (this.practiceThug.isEliminated() || this.practiceThug.isStunned())) {
       this.notifyPracticeThugDefeated();
       return;
     }
 
-    // Step 2: Practice Thug gently lobs a forgiving, readable HARD TOMATO every 2.6s!
-    // Step 4 anti-softlock: if player isn't rushing and has no tomato, lob another Hard Tomato!
+    // Lob slow, forgiving Hard Tomatoes (~17 u/s, 0 dmg):
+    // - Step 2: every 2.4s whenever not holding a Hard Tomato
+    // - Step 3: every 2.0s ONLY if player threw/lost the Hard Tomato!
+    // - Step 4: anti-softlock every 2.2s if not rushing & empty-handed
     const shouldLob =
-      (this.step === 2 && !player.hasTomato) ||
+      (this.step === 2 && !holdingHard) ||
+      (this.step === 3 && !holdingHard) ||
       (this.step === 4 && !player.isRushing && !player.hasTomato);
 
     if (shouldLob && !this.practiceThug.isEliminated() && !this.practiceThug.isStunned()) {
       this._throwTimer -= rawDelta;
       if (this._throwTimer <= 0) {
-        this._throwTimer = 2.6;
+        this._throwTimer = this.step === 3 ? 2.0 : 2.4;
         const origin = new THREE.Vector3(tPos.x, 2.3, tPos.z);
         const dist = origin.distanceTo(pPos);
-        const flightTime = Math.max(0.55, Math.min(1.6, dist / 18.0)); // Forgiving slow arc!
+        const flightTime = Math.max(0.55, Math.min(1.8, dist / 17.0)); // Extra-readable 17 u/s arc!
         const vx = (pPos.x - origin.x) / flightTime;
         const vz = (pPos.z - origin.z) / flightTime;
         const vy = (pPos.y - 0.1 - origin.y + 0.5 * PROJECTILES.NPC_GRAVITY * flightTime * flightTime) / flightTime;

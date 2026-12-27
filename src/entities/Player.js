@@ -657,7 +657,7 @@ export class Player {
 
     const delta = inSlowMo ? rawDelta * 0.55 : rawDelta;
 
-    if (this.rushTimer > 0) {
+    if (this.rushTimer > 0 && !hooks.freezeRushTimer) {
       this.rushTimer = Math.max(0, this.rushTimer - rawDelta);
       if (this.rushTimer <= 0) this.isChiliRush = false;
     }
@@ -1009,6 +1009,7 @@ export class Player {
       sprintBobY = Math.sin(this._sprintBobPhase) * Math.min(0.055, horizSpeed * 0.0036);
     }
 
+    const minZ = typeof hooks.minPlayableZ === 'number' ? hooks.minPlayableZ : ARENA.MIN_PLAYABLE_Z;
     // FINAL POST-PHYSICS HARD LOCK (runs strictly LAST, AFTER all movement, prop/bus push, vault & knockback!)
     if (x <= ARENA.MIN_PLAYABLE_X) {
       x = ARENA.MIN_PLAYABLE_X;
@@ -1017,8 +1018,8 @@ export class Player {
       x = ARENA.MAX_PLAYABLE_X;
       if (this.velocity.x > 0) this.velocity.x = 0;
     }
-    if (z <= ARENA.MIN_PLAYABLE_Z) {
-      z = ARENA.MIN_PLAYABLE_Z;
+    if (z <= minZ) {
+      z = minZ;
       if (this.velocity.z < 0) this.velocity.z = 0;
     } else if (z >= ARENA.MAX_PLAYABLE_Z) {
       z = ARENA.MAX_PLAYABLE_Z;
@@ -1029,7 +1030,7 @@ export class Player {
     const sy = (Math.random() - 0.5) * this._shakeAmount;
     // Clamp final camera position (including shake + throw recoil!) so near-clip plane can NEVER peek inside a wall!
     const finalCamX = Math.max(ARENA.MIN_PLAYABLE_X, Math.min(ARENA.MAX_PLAYABLE_X, x + sx + recoilX));
-    const finalCamZ = Math.max(ARENA.MIN_PLAYABLE_Z, Math.min(ARENA.MAX_PLAYABLE_Z, z + recoilZ));
+    const finalCamZ = Math.max(minZ, Math.min(ARENA.MAX_PLAYABLE_Z, z + recoilZ));
     pos.set(finalCamX, feetY + PLAYER.EYE_HEIGHT + this._slideEyeOffset + this._cameraDip + sy + recoilY + sprintBobY, finalCamZ);
 
     // Dynamic Velocity FOV: 64 Slow-Mo, 78 Idle -> 85 Default Run -> 93 Red Paint -> 99 TOMA-RUSH!!

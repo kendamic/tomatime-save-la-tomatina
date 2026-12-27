@@ -73,6 +73,8 @@ export class Thug {
     this._moveDirX = 0;
     this._moveDirZ = 1;
     this._throwWhipTimer = 0;
+    this._flinchTimer = 0;
+    this.tutorialProtected = false; // Invulnerable to KO/stun during Tutorial Steps 1–3!
     this._nextThrowType = 'hard';
     this._launchVel = new THREE.Vector3();
 
@@ -254,8 +256,16 @@ export class Thug {
     return out.set(this.root.position.x, this.root.position.y + 1.35, this.root.position.z);
   }
 
+  /** Comedic hit-flinch without knocking out or removing the thug (Tutorial Steps 1–3). */
+  triggerFlinch() {
+    this._flinchTimer = 0.3;
+    this._flashMat.color.setHex(0xffe033);
+    this._flashMat.opacity = 0.72;
+  }
+
   stun(duration = THUG.STUN_DURATION) {
     if (this.state === STATE_ELIMINATED) return;
+    if (this.tutorialProtected) { this.triggerFlinch(); return; }
     this.state = STATE_STUNNED;
     this._stateTimer = duration;
     this._hideTelegraph();
@@ -265,6 +275,7 @@ export class Thug {
   }
 
   eliminate(launchDir) {
+    if (this.tutorialProtected) { this.triggerFlinch(); return; }
     this.state = STATE_ELIMINATED;
     this._stateTimer = this.isBodyguard ? 999 : THUG.ELIM_RESPAWN_TIME;
     this._hideTelegraph();

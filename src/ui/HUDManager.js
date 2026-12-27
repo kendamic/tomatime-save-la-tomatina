@@ -38,6 +38,7 @@ export class HUDManager {
     this.tutorialCard = document.getElementById('hud-tutorial-card');
     this.tutStepLabel = document.getElementById('tut-step-label');
     this.tutPrompt = document.getElementById('tut-prompt');
+    this.tutSubhint = document.getElementById('tut-subhint');
     this.tutSegs = this.tutorialCard ? Array.from(this.tutorialCard.querySelectorAll('.tut-seg')) : [];
     this.calloutEl = document.getElementById('hud-callout');
     this.eatBadge = document.getElementById('hud-eat-badge');
@@ -143,14 +144,24 @@ export class HUDManager {
     if (this.stageBadge) this.stageBadge.style.display = visible ? 'none' : 'inline-block';
   }
 
-  setTutorialStep(step, title, promptHtml) {
+  setTutorialStep(step, title, promptHtml, subhint = '', isWarn = false) {
     if (this.tutStepLabel) this.tutStepLabel.textContent = `STEP ${step} / 4 — ${title}`;
     if (this.tutPrompt) this.tutPrompt.innerHTML = promptHtml;
+    if (this.tutSubhint) {
+      this.tutSubhint.textContent = subhint;
+      this.tutSubhint.classList.toggle('is-warn', Boolean(isWarn));
+    }
     for (const seg of this.tutSegs) {
       const idx = Number(seg.dataset.seg);
       seg.classList.toggle('is-done', idx < step);
       seg.classList.toggle('is-active', idx === step);
     }
+  }
+
+  setTutorialSubhint(text, isWarn = false) {
+    if (!this.tutSubhint) return;
+    this.tutSubhint.textContent = text;
+    this.tutSubhint.classList.toggle('is-warn', Boolean(isWarn));
   }
 
   flashTutorialComplete() {

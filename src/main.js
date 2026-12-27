@@ -140,9 +140,11 @@ class Game {
           this.player.reset();
           this.turf.reset();
           this.projectiles.reset();
-          // Seed a welcoming splash of red paint right ahead of spawn for Step 1 Speed Slide!
-          this.turf.paintSplat(0, PLAYER.SPAWN.z - 6.0, 3.6);
-          this.turf.paintSplat(-2.2, PLAYER.SPAWN.z - 9.0, 2.8);
+          // Pre-paint a bright unmistakable strip of red tomato puddles ahead of spawn (Case 4!)
+          this.turf.paintSplat(0, PLAYER.SPAWN.z - 3.5, 3.6);
+          this.turf.paintSplat(0, PLAYER.SPAWN.z - 7.5, 3.8);
+          this.turf.paintSplat(-1.8, PLAYER.SPAWN.z - 11.0, 3.2);
+          this.turf.paintSplat(1.8, PLAYER.SPAWN.z - 10.5, 3.0);
           this.state = GAME_STATE.PLAYING;
           this.hud.setLocked(true, true);
           if (!this.tutorialSeen) {
@@ -214,6 +216,10 @@ class Game {
   _onTutorialFinished() {
     this.tutorialActive = false;
     this.combatGraceTimer = 1.5; // Smooth 1.5s ramp-up before thugs start throwing!
+    // Reset Rush duration to a clean normal 3.5s so live Stage 1 decays normally (Case 6!)
+    if (this.player.isRushing) {
+      this.player.rushTimer = 3.5;
+    }
     this.hud.setTutorialVisible(false);
     this.sound.playDistantBusHorn();
     this.hud.showCallout("GO!! STOP THE MAYOR'S BUS!!", 2.0, '#ffe66d');
@@ -289,6 +295,7 @@ class Game {
 
   _registerThugElim(thug, dirX, dirZ) {
     if (thug.isEliminated()) return;
+    if (thug.tutorialProtected) { thug.triggerFlinch(); return; }
     thug.eliminate({ x: dirX, z: dirZ });
     this.thugsKo++;
     this._refillSlowMo(SLOWMO.KILL_REFILL, true);
@@ -325,6 +332,7 @@ class Game {
       if (thug.isEliminated()) continue;
       const dx = thug.root.position.x - x, dz = thug.root.position.z - z;
       if (dx * dx + dz * dz <= rSq) {
+        if (thug.tutorialProtected) { thug.triggerFlinch(); continue; }
         thug.stun();
         this.thugsKo++;
         this._refillSlowMo(SLOWMO.KILL_REFILL, true);
@@ -411,6 +419,29 @@ class Game {
         if (this.tutorialActive) this.tutorial.notifyRushActivated();
       } else if (res === 'not_hard') {
         this.hud.showCallout('NEED HARD TOMATO!', 0.9, '#ffd670');
+        if (this.tutorialActive) this.tutorial.showSoftTomatoEatWarning();
+      }
+    }
+
+    // Case 2: During tutorial, allow catching an incoming Hard Tomato EVEN IF holding a soft cart tomato!
+    const holdingSoft = this.player.hasTomato && !this.player.isHoldingHardTomato();
+    if (this.tutorialActive && holdingSoft) {
+      const catchTarget = this.projectiles.findCatchableProjectile(camera, PROJECTILES.CATCH_DISTANCE);
+      if (catchTarget && catchTarget.type !== 'bomb') {
+        this.arena.setHighlightedTomato(null);
+        if (clicked && this.player.canWhiff()) {
+          const caught = this.projectiles.consumeProjectile(catchTarget);
+          if (caught) {
+            const isCrit = this.player.catchHardTomato(caught.type === 'chili_hard');
+            this.sound.playCatch(isCrit);
+            this.loop.triggerHitStop(0.035);
+            this._refillSlowMo(SLOWMO.CATCH_REFILL, true);
+            this._addStyle(isCrit ? 30 : 18);
+            this.tutorial.notifyHardTomatoCaught();
+            return 'none';
+          }
+        }
+        return 'catch';
       }
     }
 
@@ -538,6 +569,11 @@ class Game {
       this.runTime += rawDelta;
       this._updateSlowMo(rawDelta);
 
+      // Case 5: Keep Slow-Mo topped up at 100% during Tutorial Steps 1–3!
+      if (this.tutorialActive && this.tutorial.step <= 3) {
+        this.stamina = SLOWMO.STAMINA_MAX;
+      }
+
       // Reactive audio: Slow-Mo filter sweep + Stage 2 / TOMA-RUSH!! energy tempo boost
       this.sound.setDynamics({
         inSlowMo: this.inSlowMo,
@@ -546,6 +582,8 @@ class Game {
 
       this.player.update(rawDelta, this.inSlowMo, {
         allColliders: this._allColliders,
+        minPlayableZ: this.tutorial.getMinPlayableZ(),
+        freezeRushTimer: this.tutorialActive && this.tutorial.step === 4,
         onJump: (isDouble, isAwning) => {
           this.sound.playJump(isDouble, isAwning);
           if (isDouble && this.tutorialActive) this.tutorial.notifySlideOrDoubleJump();
@@ -580,6 +618,11 @@ class Game {
           if (thug.isEliminated()) continue;
           const dx = thug.root.position.x - pPos.x, dz = thug.root.position.z - pPos.z;
           if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(pPos.y - 1.72 - thug.root.position.y) < 2.4) {
+            if (thug.tutorialProtected) {
+              thug.triggerFlinch();
+              this.turf.spawnDroplets(thug.root.position.x, 1.4, thug.root.position.z, 10, 5.5, 'red');
+              continue;
+            }
             const len = Math.max(0.1, Math.hypot(dx, dz));
             this._registerThugElim(thug, dx / len, dz / len);
             this.turf.paintSplat(thug.root.position.x, thug.root.position.z, 4.6);
@@ -645,6 +688,11 @@ class Game {
           this.hud.showCallout('SOAP BOMB!', 1.2, '#00f0ff');
         },
         onHitThug: (thug, wasHard, wasChili) => {
+          if (thug.tutorialProtected) {
+            thug.triggerFlinch();
+            this.sound.playSplat(1.0);
+            return;
+          }
           thug.stun();
           this.thugsKo++;
           this.loop.triggerHitStop(THUG.HIT_STOP_DURATION);
@@ -652,6 +700,9 @@ class Game {
           this._refillSlowMo(SLOWMO.KILL_REFILL, true);
           this.sound.playSplat(wasChili ? 5.2 : 3.2);
           this.sound.playThugEliminate(this.hud.getRankIndex());
+          if (this.tutorialActive && thug === this.tutorial.getPracticeThug()) {
+            this.tutorial.notifyPracticeThugDefeated();
+          }
         },
         onHitMayor: (kind) => {
           const dmg = kind === 'chili' ? BOSS.DMG_CHILI : (kind === 'hard' ? BOSS.DMG_HARD : BOSS.DMG_NORMAL);
