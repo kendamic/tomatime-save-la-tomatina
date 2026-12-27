@@ -5,441 +5,239 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TOMATIME: Save La Tomatina</title>
     <style>
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
-      html,
-      body {
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%; height: 100%; overflow: hidden;
         background-color: #59aee8;
         font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         user-select: none;
         -webkit-font-smoothing: antialiased;
       }
+      #game-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+      #game-container canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 
-      #game-container {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-      }
-
-      #game-container canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-        image-rendering: pixelated;
-        image-rendering: crisp-edges;
-      }
-
-      /* Minimal SUPERHOT-inspired entry overlay — zero overlap over 3D arch banner */
+      /* Entry overlay */
       #hud-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 20;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-end;
-        padding: 2rem 2rem clamp(1.6rem, 4.5vh, 2.8rem);
+        position: fixed; inset: 0; z-index: 25;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+        padding: 1.5rem 1.5rem clamp(1.2rem, 3.8vh, 2.3rem);
         text-align: center;
-        background: linear-gradient(
-          to top,
-          rgba(30, 27, 29, 0.36) 0%,
-          rgba(30, 27, 29, 0.14) 30%,
-          rgba(30, 27, 29, 0.0) 56%
-        );
+        background: linear-gradient(to top, rgba(30, 27, 29, 0.42) 0%, rgba(30, 27, 29, 0.14) 30%, rgba(30, 27, 29, 0) 58%);
         transition: opacity 0.22s ease, visibility 0.22s ease;
         cursor: pointer;
       }
+      #hud-overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      .hud-footer { display: flex; flex-direction: column; align-items: center; gap: 0.78rem; }
+      .hud-title { font-size: clamp(2.2rem, 4.8vw, 3.5rem); font-weight: 900; letter-spacing: 0.14em; line-height: 1; color: #fffaf0; text-transform: uppercase; text-shadow: 0 3px 0 #1e1b1d, 3px 3px 0 #1e1b1d, 0 8px 22px rgba(30, 27, 29, 0.55); }
+      .hud-title span { color: #ff3b3f; }
+      .hud-subtitle { font-size: clamp(0.76rem, 1.25vw, 0.94rem); font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: #ffd670; text-shadow: 0 2px 0 #1e1b1d; }
+      .hud-cta { padding: 0.85rem 2.2rem; border: 2px solid #1e1b1d; background: #c81d25; color: #faf6ef; font-size: 0.92rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; box-shadow: 5px 5px 0 #1e1b1d; transition: transform 0.12s ease, box-shadow 0.12s ease; }
+      .hud-cta:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 #1e1b1d; }
+      .hud-cta:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #1e1b1d; }
+      .hud-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem 0.9rem; padding: 0.45rem 0.9rem; border: 1.5px solid rgba(30, 27, 29, 0.22); background: rgba(250, 246, 239, 0.88); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #1e1b1d; }
+      .hud-key { display: inline-block; padding: 0.14rem 0.36rem; margin-right: 0.24rem; border: 1.5px solid #1e1b1d; background: #ffffff; font-size: 0.65rem; font-weight: 800; }
+      .hud-error { min-height: 1rem; font-size: 0.78rem; font-weight: 700; color: #ffbaba; text-shadow: 0 1px 0 #1e1b1d; }
 
-      #hud-overlay.is-hidden {
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
+      /* Screen-edge effects */
+      #slowmo-vignette { position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(28, 4, 8, 0) 42%, rgba(80, 10, 18, 0.36) 78%, rgba(120, 8, 18, 0.72) 100%); transition: opacity 0.14s ease; }
+      #slowmo-vignette.is-active { opacity: 1; }
+      #damage-flash { position: fixed; inset: 0; z-index: 16; pointer-events: none; opacity: 0; background: rgba(230, 26, 30, 0.58); }
+
+      #speed-aura { position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255, 42, 42, 0) 60%, rgba(255, 42, 42, 0.12) 84%, rgba(255, 42, 42, 0.34) 100%); transition: opacity 0.2s ease; }
+      #speed-aura.is-active { opacity: 1; }
+      @keyframes speedLinePulse { 0%, 100% { opacity: 0.35; transform: scaleX(1); } 50% { opacity: 0.65; transform: scaleX(1.06); } }
+      @keyframes radialSpin { 0% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.04) rotate(0.8deg); } 100% { transform: scale(1) rotate(0deg); } }
+      #radial-speed-lines {
+        position: fixed; inset: -6vmax; z-index: 7; pointer-events: none; opacity: 0;
+        background: repeating-conic-gradient(
+          from 0deg at 50% 50%,
+          rgba(255, 255, 255, 0) 0deg,
+          rgba(255, 255, 255, 0) 4.2deg,
+          rgba(255, 255, 255, 0.72) 4.6deg,
+          rgba(255, 255, 255, 0) 5.2deg
+        );
+        mask-image: radial-gradient(ellipse at center, transparent 54%, rgba(0, 0, 0, 0.25) 70%, #000 88%);
+        -webkit-mask-image: radial-gradient(ellipse at center, transparent 54%, rgba(0, 0, 0, 0.25) 70%, #000 88%);
+        transition: opacity 0.14s ease;
+        animation: radialSpin 0.16s steps(2) infinite;
       }
-
-      .hud-brand {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.3rem;
+      #radial-speed-lines.is-crimson {
+        background: repeating-conic-gradient(
+          from 0deg at 50% 50%,
+          rgba(255, 64, 52, 0) 0deg,
+          rgba(255, 64, 52, 0) 3.3deg,
+          rgba(255, 92, 68, 0.95) 3.8deg,
+          rgba(255, 255, 255, 0.45) 4.1deg,
+          rgba(255, 64, 52, 0) 4.6deg
+        );
       }
+      .aura-lines { position: absolute; top: 0; bottom: 0; width: 11vw; background: repeating-linear-gradient(180deg, rgba(255, 110, 74, 0) 0px, rgba(255, 110, 74, 0) 28px, rgba(255, 107, 74, 0.26) 30px, rgba(255, 42, 42, 0) 34px); }
+      .aura-lines.is-left { left: 0; mask-image: linear-gradient(to right, #000, transparent); -webkit-mask-image: linear-gradient(to right, #000, transparent); animation: speedLinePulse 0.45s infinite; }
+      .aura-lines.is-right { right: 0; mask-image: linear-gradient(to left, #000, transparent); -webkit-mask-image: linear-gradient(to left, #000, transparent); animation: speedLinePulse 0.45s infinite reverse; }
 
-      .hud-title {
-        font-size: clamp(2.3rem, 5vw, 3.6rem);
-        font-weight: 900;
-        letter-spacing: 0.14em;
-        line-height: 1;
-        color: #fffaf0;
-        text-transform: uppercase;
-        text-shadow: 0 3px 0 #1e1b1d, 3px 3px 0 #1e1b1d, 0 8px 22px rgba(30, 27, 29, 0.55);
+      @keyframes kaioFlame { 0%, 100% { filter: brightness(1); transform: scale(1); } 50% { filter: brightness(1.32); transform: scale(1.025); } }
+      #rush-aura { position: fixed; inset: 0; z-index: 10; pointer-events: none; opacity: 0; transition: opacity 0.14s ease; border: 14px solid rgba(255, 36, 36, 0.65); box-shadow: inset 0 0 85px rgba(255, 28, 28, 0.82), inset 0 0 28px rgba(255, 120, 40, 0.72); }
+      #rush-aura.is-active { opacity: 1; animation: kaioFlame 0.18s steps(2) infinite; }
+      #rush-aura.is-chili { border-color: rgba(255, 178, 28, 0.82); box-shadow: inset 0 0 95px rgba(255, 122, 18, 0.88), inset 0 0 34px rgba(255, 232, 74, 0.85); }
+
+      /* Clean center crosshair ONLY (Spider-Sense completely removed!) */
+      #crosshair { position: fixed; top: 50%; left: 50%; z-index: 14; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 59, 48, 0.95); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95); transform: translate(-50%, -50%); pointer-events: none; opacity: 0; }
+      #crosshair.is-visible { opacity: 1; }
+      #crosshair.is-catch { width: 16px; height: 16px; background: transparent; border: 2.5px solid #ffd84a; box-shadow: 0 0 12px rgba(255, 216, 74, 0.95), 0 0 0 1.5px #1e1b1d; }
+      #crosshair.is-dodge { width: 16px; height: 16px; background: transparent; border: 2.5px solid #00f0ff; box-shadow: 0 0 12px rgba(0, 240, 255, 0.95), 0 0 0 1.5px #1e1b1d; }
+
+      #hud-grab-prompt { position: fixed; top: calc(50% + 22px); left: 50%; z-index: 14; transform: translateX(-50%); padding: 0.28rem 0.65rem; border: 1.5px solid #1e1b1d; background: rgba(255, 250, 236, 0.94); box-shadow: 3px 3px 0 #1e1b1d; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #1e1b1d; pointer-events: none; opacity: 0; }
+      #hud-grab-prompt.is-visible { opacity: 1; }
+      #hud-grab-prompt.is-catch { background: #ffd84a; color: #1e1b1d; }
+      #hud-grab-prompt.is-dodge { background: #00f0ff; color: #091d24; }
+
+      /* Top-center Boss Cluster: Mayor HP Bar + Bus Progress Tracker + Stage + Callout */
+      #hud-top-center {
+        position: fixed; top: 0.85rem; left: 50%; z-index: 14; transform: translateX(-50%);
+        display: flex; flex-direction: column; align-items: center; gap: 0.36rem;
+        width: min(460px, 78vw);
+        pointer-events: none; opacity: 0;
       }
+      #hud-top-center.is-visible { opacity: 1; }
 
-      .hud-title span {
-        color: #ff3b3f;
-      }
-
-      .hud-subtitle {
-        font-size: clamp(0.78rem, 1.3vw, 0.96rem);
-        font-weight: 800;
-        letter-spacing: 0.34em;
-        text-transform: uppercase;
-        color: #ffd670;
-        text-shadow: 0 2px 0 #1e1b1d, 0 4px 12px rgba(30, 27, 29, 0.65);
-      }
-
-      .hud-footer {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.9rem;
-      }
-
-      .hud-cta {
-        padding: 0.95rem 2.4rem;
+      #hud-boss-panel {
+        width: 100%; padding: 0.42rem 0.72rem;
         border: 2px solid #1e1b1d;
-        background: #c81d25;
-        color: #faf6ef;
-        font-size: 0.95rem;
-        font-weight: 800;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        cursor: pointer;
-        box-shadow: 5px 5px 0 #1e1b1d;
-        transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
-      }
-
-      .hud-cta:hover {
-        background: #a8151d;
-        transform: translate(-1px, -1px);
-        box-shadow: 6px 6px 0 #1e1b1d;
-      }
-
-      .hud-cta:active {
-        transform: translate(3px, 3px);
-        box-shadow: 2px 2px 0 #1e1b1d;
-      }
-
-      .hud-controls {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.65rem 1.25rem;
-        padding: 0.5rem 1.1rem;
-        border: 1.5px solid rgba(30, 27, 29, 0.18);
-        background: rgba(250, 246, 239, 0.86);
-        font-size: 0.76rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #1e1b1d;
-      }
-
-      .hud-key {
-        display: inline-block;
-        padding: 0.16rem 0.44rem;
-        margin-right: 0.3rem;
-        border: 1.5px solid #1e1b1d;
-        background: #ffffff;
-        font-size: 0.7rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-      }
-
-      .hud-error {
-        min-height: 1.1rem;
-        font-size: 0.8rem;
-        font-weight: 700;
-        color: #99141b;
-        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
-      }
-
-      /* Subtle center dot while locked */
-      #crosshair {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        z-index: 10;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: rgba(200, 29, 37, 0.9);
-        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
-        transform: translate(-50%, -50%);
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 0.15s ease;
-      }
-
-      #crosshair.is-visible {
-        opacity: 1;
-      }
-
-      /* Minimal retro gameplay HUD (strictly bottom-left SHIFT bar + grab prompt) */
-      #game-hud {
-        position: fixed;
-        inset: 0;
-        z-index: 12;
-        pointer-events: none;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        align-items: flex-start;
-        padding: 1.2rem 1.4rem;
-        opacity: 0;
-        transition: opacity 0.16s ease;
-      }
-
-      #game-hud.is-visible {
-        opacity: 1;
-      }
-
-      @keyframes redPulseBloom {
-        0%,
-        100% {
-          box-shadow: 4px 4px 0 #1e1b1d, 0 0 14px rgba(255, 42, 42, 0.72), 0 0 26px rgba(255, 107, 74, 0.38);
-        }
-        50% {
-          box-shadow: 4px 4px 0 #1e1b1d, 0 0 22px rgba(255, 42, 42, 0.96), 0 0 36px rgba(255, 107, 74, 0.62);
-        }
-      }
-
-      @keyframes barSweep {
-        0% {
-          transform: translateX(-140%) skewX(-24deg);
-        }
-        100% {
-          transform: translateX(320%) skewX(-24deg);
-        }
-      }
-
-      @keyframes speedLinePulse {
-        0%,
-        100% {
-          opacity: 0.36;
-          transform: scaleX(1);
-        }
-        50% {
-          opacity: 0.62;
-          transform: scaleX(1.06);
-        }
-      }
-
-      #hud-dash-panel {
-        display: flex;
-        flex-direction: column;
-        gap: 0.34rem;
-        padding: 0.56rem 0.86rem;
-        border: 2px solid #1e1b1d;
-        background: rgba(255, 255, 255, 0.92);
+        background: rgba(20, 28, 48, 0.9);
         box-shadow: 4px 4px 0 #1e1b1d;
-        color: #1e1b1d;
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        transform: scale(1);
-        transform-origin: left bottom;
-        transition:
-          transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-          border-color 0.16s ease,
-          box-shadow 0.18s ease,
-          background-color 0.16s ease,
-          color 0.16s ease;
+        color: #fff6e5;
+        font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em;
       }
+      .boss-header { display: flex; justify-content: space-between; font-size: 0.72rem; margin-bottom: 0.25rem; }
+      .boss-hp-bar { width: 100%; height: 12px; border: 2px solid #1e1b1d; background: #2c2529; overflow: hidden; }
+      #hud-boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a2a, #ff7b29); transition: width 0.1s ease; }
 
-      #hud-dash-panel.is-red-boost {
-        transform: scale(1.06);
-        border-color: #ff2a2a;
-        background: rgba(255, 236, 232, 0.97);
-        color: #b31919;
-        animation: redPulseBloom 1.15s ease-in-out infinite;
-      }
+      /* Bus Progress Tracker (START -> CITY HALL) */
+      .bus-track-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.36rem; font-size: 0.58rem; color: #c7d9f5; letter-spacing: 0.1em; }
+      .bus-track { position: relative; flex: 1; height: 6px; background: rgba(255, 255, 255, 0.22); border: 1px solid #0b101a; }
+      #hud-bus-icon { position: absolute; top: 50%; left: 0%; width: 14px; height: 10px; background: #00e1ff; border: 1.5px solid #1e1b1d; transform: translate(-50%, -50%); }
 
-      .ghud-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        min-width: 158px;
-      }
+      #hud-stage-badge { padding: 0.2rem 0.7rem; border: 1.5px solid #1e1b1d; background: rgba(255, 250, 236, 0.88); box-shadow: 2px 2px 0 #1e1b1d; font-size: 0.64rem; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: #1e1b1d; }
+      #hud-callout { font-size: clamp(1.3rem, 2.8vw, 2.1rem); font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe66d; text-shadow: 0 3px 0 #1e1b1d, 3px 3px 0 #1e1b1d, 0 0 16px rgba(255, 70, 30, 0.85); opacity: 0; transform: scale(0.85); transition: opacity 0.12s ease, transform 0.12s ease; }
+      #hud-callout.is-visible { opacity: 1; transform: scale(1.06); }
 
-      .ghud-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.28rem;
-        font-size: 0.72rem;
-      }
+      /* Right-side Style Rank Meter */
+      #hud-style { position: fixed; top: 50%; right: 1.25rem; z-index: 13; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; gap: 0.18rem; padding: 0.55rem 0.8rem; border: 2px solid #1e1b1d; background: rgba(26, 22, 26, 0.84); box-shadow: 4px 4px 0 #1e1b1d; color: #fff6e5; pointer-events: none; opacity: 0; text-transform: uppercase; }
+      #hud-style.is-visible { opacity: 1; }
+      #hud-style-rank { font-size: 2.1rem; font-weight: 900; line-height: 0.95; }
+      #hud-style-label { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.14em; }
+      #hud-style-bar { width: 96px; height: 6px; background: rgba(255, 255, 255, 0.2); overflow: hidden; margin-top: 0.2rem; }
+      #hud-style-fill { height: 100%; width: 0%; background: #ffd645; }
 
-      .ghud-bolt {
-        display: inline-block;
-        font-size: 0.82rem;
-        opacity: 0.28;
-        color: #ff2a2a;
-        transform: scale(0.9);
-        transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.14s ease;
-      }
+      /* Bottom-left cluster (HP, Slow-Mo, SHIFT Slide, Eat Badge when holding Hard Tomato) */
+      #game-hud { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 0.45rem; padding: 1.15rem 1.35rem; opacity: 0; }
+      #game-hud.is-visible { opacity: 1; }
 
-      #hud-dash-panel.is-red-boost .ghud-bolt {
-        opacity: 1;
-        transform: scale(1.18);
-        text-shadow: 0 0 8px rgba(255, 42, 42, 0.95);
-      }
+      #hud-eat-badge { padding: 0.34rem 0.72rem; border: 2px solid #1e1b1d; background: linear-gradient(90deg, #ff4136, #ff9d1c); color: #fffaf0; box-shadow: 3px 3px 0 #1e1b1d, 0 0 14px rgba(255, 90, 28, 0.85); font-size: 0.72rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0; transform: translateY(4px); transition: opacity 0.12s ease, transform 0.12s ease; }
+      #hud-eat-badge.is-visible { opacity: 1; transform: translateY(0); }
 
-      .ghud-value {
-        font-size: 0.78rem;
-      }
+      .hud-mini-panel { display: flex; flex-direction: column; gap: 0.22rem; padding: 0.42rem 0.78rem; border: 2px solid #1e1b1d; background: rgba(255, 255, 255, 0.9); box-shadow: 4px 4px 0 #1e1b1d; color: #1e1b1d; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+      .ghud-row { display: flex; justify-content: space-between; align-items: center; gap: 0.7rem; min-width: 158px; }
+      .ghud-label { display: inline-flex; align-items: center; gap: 0.26rem; font-size: 0.7rem; }
+      .ghud-value { font-size: 0.76rem; }
+      .ghud-bar { position: relative; width: 158px; height: 10px; border: 2px solid #1e1b1d; background: #e5dfd6; overflow: hidden; }
+      .ghud-bar-fill { height: 100%; width: 100%; background: #2b272a; }
 
-      .ghud-bar {
-        position: relative;
-        width: 158px;
-        height: 11px;
-        border: 2px solid #1e1b1d;
-        background: #e5dfd6;
-        overflow: hidden;
-        transition: border-color 0.16s ease;
-      }
+      #hud-hp-fill { background: #e62e2d; }
+      #hud-slowmo-fill { background: linear-gradient(90deg, #f5b82e 0%, #ffe26b 100%); }
+      #hud-slowmo-panel { transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease; }
+      #hud-slowmo-panel.is-fast-charge { border-color: #ff4742; box-shadow: 4px 4px 0 #1e1b1d, 0 0 14px rgba(255, 110, 60, 0.75); }
+      #hud-slowmo-panel.is-refill-flash { border-color: #ffe600; background: #fff9cc; transform: scale(1.07); box-shadow: 4px 4px 0 #1e1b1d, 0 0 22px rgba(255, 230, 0, 0.95); }
 
-      .ghud-bar-fill {
-        position: relative;
-        height: 100%;
-        width: 100%;
-        background: #2b272a;
-        transition: background 0.16s ease;
-      }
+      @keyframes redPulseBloom { 0%, 100% { box-shadow: 4px 4px 0 #1e1b1d, 0 0 14px rgba(255, 42, 42, 0.72); } 50% { box-shadow: 4px 4px 0 #1e1b1d, 0 0 24px rgba(255, 42, 42, 0.96); } }
+      @keyframes barSweep { 0% { transform: translateX(-140%) skewX(-24deg); } 100% { transform: translateX(320%) skewX(-24deg); } }
 
-      #hud-dash-panel.is-red-boost .ghud-bar {
-        border-color: #ff2a2a;
-      }
+      #hud-dash-panel { display: flex; flex-direction: column; gap: 0.28rem; padding: 0.5rem 0.82rem; border: 2px solid #1e1b1d; background: rgba(255, 255, 255, 0.92); box-shadow: 4px 4px 0 #1e1b1d; color: #1e1b1d; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; transform-origin: left bottom; transition: transform 0.18s ease, border-color 0.16s ease; }
+      #hud-dash-panel.is-red-boost { transform: scale(1.06); border-color: #ff2a2a; background: rgba(255, 236, 232, 0.97); color: #b31919; animation: redPulseBloom 1.15s ease-in-out infinite; }
+      .ghud-bolt { opacity: 0.25; color: #ff2a2a; }
+      #hud-dash-panel.is-red-boost .ghud-bolt { opacity: 1; text-shadow: 0 0 8px rgba(255, 42, 42, 0.95); }
+      #hud-dash-panel.is-red-boost .ghud-bar { border-color: #ff2a2a; }
+      #hud-dash-panel.is-red-boost .ghud-bar-fill { background: linear-gradient(90deg, #ff2a2a 0%, #ff6b4a 100%); }
+      .ghud-bar-sweep { position: absolute; inset: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); opacity: 0; }
+      #hud-dash-panel.is-red-boost .ghud-bar-sweep { opacity: 1; animation: barSweep 1.15s ease-in-out infinite; }
 
-      #hud-dash-panel.is-red-boost .ghud-bar-fill {
-        background: linear-gradient(90deg, #ff2a2a 0%, #ff6b4a 100%);
+      /* Victory / Defeat Result Modal */
+      #hud-end-overlay {
+        position: fixed; inset: 0; z-index: 30;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem;
+        background: rgba(24, 16, 18, 0.78);
+        color: #fffaf0; text-align: center; text-transform: uppercase; letter-spacing: 0.14em;
+        opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.22s ease;
       }
-
-      /* Glossy animated diagonal light-sweep gliding across the ignited Shift bar */
-      .ghud-bar-sweep {
-        position: absolute;
-        inset: 0;
-        width: 38%;
-        background: linear-gradient(
-          90deg,
-          rgba(255, 255, 255, 0) 0%,
-          rgba(255, 255, 255, 0.65) 50%,
-          rgba(255, 255, 255, 0) 100%
-        );
-        opacity: 0;
-        pointer-events: none;
-      }
-
-      #hud-dash-panel.is-red-boost .ghud-bar-sweep {
-        opacity: 1;
-        animation: barSweep 1.15s ease-in-out infinite;
-      }
-
-      /* Subtle outer screen-edge red speed aura (never obscures center aim) */
-      #speed-aura {
-        position: fixed;
-        inset: 0;
-        z-index: 9;
-        pointer-events: none;
-        opacity: 0;
-        background: radial-gradient(
-          ellipse at center,
-          rgba(255, 42, 42, 0) 60%,
-          rgba(255, 42, 42, 0.12) 84%,
-          rgba(255, 42, 42, 0.34) 100%
-        );
-        transition: opacity 0.2s ease;
-      }
-
-      #speed-aura.is-active {
-        opacity: 1;
-      }
-
-      .aura-lines {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 11vw;
-        pointer-events: none;
-        background: repeating-linear-gradient(
-          180deg,
-          rgba(255, 110, 74, 0) 0px,
-          rgba(255, 110, 74, 0) 28px,
-          rgba(255, 107, 74, 0.24) 30px,
-          rgba(255, 42, 42, 0) 34px
-        );
-      }
-
-      .aura-lines.is-left {
-        left: 0;
-        mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.9), transparent);
-        -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.9), transparent);
-        transform-origin: left center;
-        animation: speedLinePulse 0.45s ease-in-out infinite;
-      }
-
-      .aura-lines.is-right {
-        right: 0;
-        mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent);
-        -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent);
-        transform-origin: right center;
-        animation: speedLinePulse 0.45s ease-in-out infinite reverse;
-      }
-
-      /* Tiny contextual crosshair prompt (shown only near pickable cart tomato) */
-      #hud-grab-prompt {
-        position: fixed;
-        top: calc(50% + 22px);
-        left: 50%;
-        z-index: 12;
-        transform: translateX(-50%);
-        padding: 0.28rem 0.65rem;
-        border: 1.5px solid #1e1b1d;
-        background: rgba(255, 250, 236, 0.92);
-        box-shadow: 3px 3px 0 #1e1b1d;
-        font-size: 0.68rem;
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #1e1b1d;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 0.12s ease;
-      }
-
-      #hud-grab-prompt.is-visible {
-        opacity: 1;
-      }
+      #hud-end-overlay.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+      #hud-end-title { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 900; text-shadow: 0 4px 0 #1e1b1d; }
+      #hud-end-sub { font-size: 0.95rem; font-weight: 800; color: #ffd670; }
+      #hud-end-stats { display: flex; gap: 1.5rem; font-size: 0.86rem; font-weight: 800; padding: 0.65rem 1.3rem; border: 2px solid #fffaf0; background: rgba(0, 0, 0, 0.35); }
+      .end-buttons { display: flex; gap: 1rem; margin-top: 0.5rem; }
     </style>
   </head>
   <body>
     <div id="game-container" aria-label="TOMATIME 3D Viewport"></div>
-    <div id="speed-aura" aria-hidden="true">
-      <div class="aura-lines is-left"></div>
-      <div class="aura-lines is-right"></div>
-    </div>
+    <div id="slowmo-vignette" aria-hidden="true"></div>
+    <div id="damage-flash" aria-hidden="true"></div>
+    <div id="radial-speed-lines" aria-hidden="true"></div>
+    <div id="speed-aura" aria-hidden="true"><div class="aura-lines is-left"></div><div class="aura-lines is-right"></div></div>
+    <div id="rush-aura" aria-hidden="true"></div>
     <div id="crosshair" aria-hidden="true"></div>
     <div id="hud-grab-prompt" aria-hidden="true">Click to Grab Tomato</div>
-    <div id="game-hud" aria-hidden="true">
-      <div id="hud-dash-panel">
-        <div class="ghud-row">
-          <span class="ghud-label">Shift <span class="ghud-bolt" aria-hidden="true">⚡</span></span>
-          <span id="hud-dash-text" class="ghud-value">Ready</span>
+
+    <div id="hud-top-center" aria-hidden="true">
+      <div id="hud-boss-panel">
+        <div class="boss-header">
+          <span>El Alcalde Limpio</span>
+          <span id="hud-boss-hp-text">300 / 300</span>
         </div>
-        <div class="ghud-bar">
-          <div id="hud-dash-fill" class="ghud-bar-fill"></div>
-          <div class="ghud-bar-sweep" aria-hidden="true"></div>
+        <div class="boss-hp-bar"><div id="hud-boss-fill"></div></div>
+        <div class="bus-track-row">
+          <span>Start</span>
+          <div class="bus-track"><div id="hud-bus-icon"></div></div>
+          <span>City Hall</span>
         </div>
       </div>
+      <div id="hud-stage-badge">Stage 1 · Golden Noon</div>
+      <div id="hud-callout"></div>
     </div>
+
+    <div id="hud-style" aria-hidden="true">
+      <div id="hud-style-rank">D</div>
+      <div id="hud-style-label">DRY</div>
+      <div id="hud-style-bar"><div id="hud-style-fill"></div></div>
+    </div>
+
+    <div id="game-hud" aria-hidden="true">
+      <div id="hud-eat-badge">[Q] Eat: Toma-Rush!</div>
+      <div class="hud-mini-panel">
+        <div class="ghud-row"><span class="ghud-label">HP</span><span id="hud-hp-text" class="ghud-value">100</span></div>
+        <div class="ghud-bar"><div id="hud-hp-fill" class="ghud-bar-fill"></div></div>
+      </div>
+      <div id="hud-slowmo-panel" class="hud-mini-panel">
+        <div class="ghud-row"><span class="ghud-label">Slow-Mo</span><span id="hud-slowmo-text" class="ghud-value">100</span></div>
+        <div class="ghud-bar"><div id="hud-slowmo-fill" class="ghud-bar-fill"></div></div>
+      </div>
+      <div id="hud-dash-panel">
+        <div class="ghud-row"><span class="ghud-label">Shift <span class="ghud-bolt" aria-hidden="true">⚡</span></span><span id="hud-dash-text" class="ghud-value">Ready</span></div>
+        <div class="ghud-bar"><div id="hud-dash-fill" class="ghud-bar-fill"></div><div class="ghud-bar-sweep" aria-hidden="true"></div></div>
+      </div>
+    </div>
+
+    <div id="hud-end-overlay" role="dialog" aria-modal="true">
+      <h2 id="hud-end-title">La Tomatina Saved!</h2>
+      <p id="hud-end-sub">El Alcalde Limpio was drenched!</p>
+      <div id="hud-end-stats">
+        <span id="stat-time">Time: 0s</span>
+        <span id="stat-rank">Rank: D</span>
+        <span id="stat-kos">Thugs KO: 0</span>
+      </div>
+      <div class="end-buttons">
+        <button id="btn-retry-stage" class="hud-cta" type="button">Play Again</button>
+      </div>
+    </div>
+
     <div id="hud-overlay" role="dialog" aria-modal="true" aria-label="Enter Plaza">
       <div class="hud-footer">
         <div class="hud-brand">
@@ -449,9 +247,11 @@
         <button id="hud-enter-btn" class="hud-cta" type="button">Click to Enter Plaza</button>
         <div class="hud-controls" aria-label="Controls">
           <span><kbd class="hud-key">WASD</kbd>Move</span>
-          <span><kbd class="hud-key">SPACE</kbd>Jump</span>
-          <span><kbd class="hud-key">SHIFT</kbd>Slide</span>
-          <span><kbd class="hud-key">Left-Click</kbd>Grab / Throw</span>
+          <span><kbd class="hud-key">SPACE x2</kbd>Double Jump</span>
+          <span><kbd class="hud-key">SHIFT</kbd>Slide / Air Dunk</span>
+          <span><kbd class="hud-key">L-CLICK</kbd>Grab / Catch / Throw</span>
+          <span><kbd class="hud-key">Q</kbd>Eat Hard Tomato</span>
+          <span><kbd class="hud-key">R-CLICK / E</kbd>Slow-Mo</span>
         </div>
         <p id="hud-error" class="hud-error" role="alert"></p>
       </div>

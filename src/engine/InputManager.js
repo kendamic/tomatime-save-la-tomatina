@@ -18,6 +18,8 @@ export class InputManager {
     this._dashQueued = false;
     this._leftClickQueued = false;
     this._grabQueued = false;
+    this._eatQueued = false;
+    this._respawnQueued = false;
     this.mouseDown = { left: false, right: false };
 
     this._lockListeners = new Set();
@@ -28,6 +30,7 @@ export class InputManager {
     this._onKeyUp = this._handleKeyUp.bind(this);
     this._onMouseDown = this._handleMouseDown.bind(this);
     this._onMouseUp = this._handleMouseUp.bind(this);
+    this._onContextMenu = (e) => e.preventDefault();
     this._onBlur = this._handleBlur.bind(this);
     this._onControlsLock = () => this._lockListeners.forEach((cb) => cb());
     this._onControlsUnlock = () => {
@@ -46,6 +49,7 @@ export class InputManager {
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('mousedown', this._onMouseDown);
     window.addEventListener('mouseup', this._onMouseUp);
+    window.addEventListener('contextmenu', this._onContextMenu);
     window.addEventListener('blur', this._onBlur);
   }
 
@@ -79,6 +83,14 @@ export class InputManager {
       this._grabQueued = true;
     }
 
+    if (code === 'KeyQ' && !event.repeat && this.controls.isLocked) {
+      this._eatQueued = true;
+    }
+
+    if (code === 'KeyR' && !event.repeat) {
+      this._respawnQueued = true;
+    }
+
     this._keys.add(code);
   }
 
@@ -110,6 +122,8 @@ export class InputManager {
     this._dashQueued = false;
     this._leftClickQueued = false;
     this._grabQueued = false;
+    this._eatQueued = false;
+    this._respawnQueued = false;
     this.mouseDown.left = false;
     this.mouseDown.right = false;
   }
@@ -169,6 +183,26 @@ export class InputManager {
     return true;
   }
 
+  /** @returns {boolean} */
+  consumeEat() {
+    if (!this._eatQueued) return false;
+    this._eatQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} */
+  consumeRespawn() {
+    if (!this._respawnQueued) return false;
+    this._respawnQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} Hold Right-Click or Hold E for Manual Slow-Mo */
+  isSlowMoHeld() {
+    if (!this.controls.isLocked) return false;
+    return this.mouseDown.right || this._keys.has('KeyE');
+  }
+
   lock() {
     if (this.controls.isLocked) return;
     try {
@@ -217,6 +251,7 @@ export class InputManager {
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('mousedown', this._onMouseDown);
     window.removeEventListener('mouseup', this._onMouseUp);
+    window.removeEventListener('contextmenu', this._onContextMenu);
     window.removeEventListener('blur', this._onBlur);
 
     this.controls.removeEventListener('lock', this._onControlsLock);

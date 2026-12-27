@@ -106,6 +106,37 @@ export class PixelTextures {
     this.handSkin = this._track(this._createHandSkin());
     this.sleeveWhite = this._track(this._createLinenSleeve());
     this.wristbandRed = this._track(this._createWristband());
+    this.hardTomatoSkin = this._track(this._createHardTomatoSkin());
+    this.chiliTomatoSkin = this._track(this._createChiliTomatoSkin());
+    this.soapBombSkin = this._track(this._createSoapBombSkin());
+    this.stuccoBlue = this._track(this._createStucco(['#d8e7f4', '#c2d8ea', '#eaf3fb', '#a5c2dc'], 404));
+    this.suitCharcoal = this._track(this._createSuitCharcoal());
+    this.bandanaRed = this._track(this._createBandanaRed());
+    this.civShirt = this._track(this._createCivShirt());
+    this.busWhite = this._track(this._createBusPanel('#f8f9fb', '#dde4ee'));
+    this.busNavy = this._track(this._createBusPanel('#1e3a6e', '#14274c'));
+    this.busBrushCyan = this._track(this._createBusPanel('#00d4ff', '#0098cc'));
+    this.waterStream = this._track(this._createWaterStream());
+    this.waterFoam = this._track(this._createWaterFoam());
+
+    // Neat, clean 32x32 Megabonk character overhaul textures (Thugs & Mayor)
+    this.thugJacket = this._track(this._createThugJacket('#2f3542', '#222731', '#e82934'));
+    this.thugJacketGuard = this._track(this._createThugJacket('#1f3358', '#152340', '#f6c445'));
+    this.thugSleeve = this._track(this._createThugSleeve('#2f3542', '#1d222b'));
+    this.thugSleeveGuard = this._track(this._createThugSleeve('#1f3358', '#142038'));
+    this.thugPants = this._track(this._createThugPants('#262b36', '#16181f'));
+    this.thugFace = this._track(this._createThugFace('#e82934'));
+    this.thugFaceGuard = this._track(this._createThugFace('#f6c445'));
+    this.thugBandanaClean = this._track(this._createThugBandanaClean('#e82934', '#ffd652'));
+    this.thugBandanaGuard = this._track(this._createThugBandanaClean('#f6c445', '#fff4b0'));
+
+    this.mayorSuit = this._track(this._createMayorSuit());
+    this.mayorSleeve = this._track(this._createMayorSleeve());
+    this.mayorFace = this._track(this._createMayorFace());
+    this.mayorHair = this._track(this._createMayorHair());
+    this.mayorSash = this._track(this._createMayorSash());
+    this.mayorMegaphone = this._track(this._createMayorMegaphone());
+    this.mayorSplatDecal = this._track(this._createMayorSplatDecal());
   }
 
   _track(tex) {
@@ -617,6 +648,146 @@ export class PixelTextures {
     });
   }
 
+  /** Dark spiky-looking enemy Hard Tomato texture (16x16 high-contrast dark crimson). */
+  _createHardTomatoSkin() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          if (y < 4) px(ctx, x, y, d === 0 ? '#c42129' : '#941219');
+          else if (y > 11) px(ctx, x, y, d === 0 ? '#420508' : '#5e0a0f');
+          else px(ctx, x, y, d === 0 ? '#8a0f16' : '#63090e');
+        }
+      }
+      px(ctx, 3, 2, '#ff4d4d', 3, 2);
+      px(ctx, 1, 13, '#2b0305', 14, 2);
+    });
+  }
+
+  /** Matte dark charcoal Thug suit fabric (16x16 pixel-dithered). */
+  _createSuitCharcoal() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          if (x === 0 || x === w - 1) px(ctx, x, y, '#1c1b20');
+          else px(ctx, x, y, d === 0 ? '#383640' : '#2a2830');
+        }
+      }
+      px(ctx, 2, 1, '#4c4957', 4, 2);
+      px(ctx, 0, 13, '#1a191e', w, 2);
+    });
+  }
+
+  /** Bright red Thug bandana cloth (16x16 pixel-dithered). */
+  _createBandanaRed() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          px(ctx, x, y, d === 0 ? '#ff3338' : '#cc1820');
+        }
+      }
+      px(ctx, 0, 2, '#ff8f7a', w, 1);
+      px(ctx, 3, 8, '#ffd652', 2, 2);
+      px(ctx, 10, 8, '#ffd652', 2, 2);
+    });
+  }
+
+  /** Glowing molten orange-gold Spicy Chili tomato texture (16x16). */
+  _createChiliTomatoSkin() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          if (y < 4) px(ctx, x, y, d === 0 ? '#fff07c' : '#ffc22b');
+          else if (y > 11) px(ctx, x, y, d === 0 ? '#c92f0c' : '#e64d14');
+          else px(ctx, x, y, d === 0 ? '#ff9d1c' : '#ff6414');
+        }
+      }
+      px(ctx, 3, 2, '#ffffff', 3, 2);
+      px(ctx, 9, 7, '#ffe66d', 3, 2);
+    });
+  }
+
+  /** Dark navy/charcoal Soap-Bomb texture with electric-cyan fizz stripes (16x16). */
+  _createSoapBombSkin() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          if (y === 6 || y === 7 || y === 9) {
+            px(ctx, x, y, d === 0 ? '#7efaff' : '#00d9ff');
+          } else {
+            px(ctx, x, y, d === 0 ? '#2b3248' : '#181c29');
+          }
+        }
+      }
+      px(ctx, 3, 2, '#6e84b5', 3, 2);
+    });
+  }
+
+  /** Crisp white Spanish festival shirt with festive red sash pixel stripes (16x16). */
+  _createCivShirt() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          if (y >= 11 && y <= 13) px(ctx, x, y, d === 0 ? '#f0343a' : '#c81c24');
+          else px(ctx, x, y, d === 0 ? '#ffffff' : '#ede4d5');
+        }
+      }
+      px(ctx, 6, 0, '#e3d5bf', 4, 3);
+    });
+  }
+
+  /** Crisp municipal bus painted panel texture (16x16 pixel-dithered). */
+  _createBusPanel(main, shade) {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const isEdge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+          px(ctx, x, y, isEdge || bayer2(x, y) === 0 ? shade : main);
+        }
+      }
+      px(ctx, 2, 2, main, w - 4, 3);
+    });
+  }
+
+  /** Scrolling 32x32 pixel-art water jet stream (#2CE8F5 / #0099DB / crisp white foam). */
+  _createWaterStream() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const wave = Math.sin((x / w) * Math.PI * 4 + (y / h) * Math.PI * 2);
+          if (wave > 0.68) px(ctx, x, y, '#ffffff');
+          else if (wave > 0.05) px(ctx, x, y, bayer2(x, y) === 0 ? '#6ef7ff' : '#2ce8f5');
+          else px(ctx, x, y, bayer2(x, y) === 0 ? '#1cc0eb' : '#0099db');
+        }
+      }
+      // Crisp streaking white foam dashes for silky scroll read
+      px(ctx, 4, 2, '#ffffff', 2, 7);
+      px(ctx, 14, 10, '#ffffff', 2, 9);
+      px(ctx, 24, 20, '#ffffff', 2, 8);
+      px(ctx, 9, 22, '#e0fbff', 3, 6);
+    });
+  }
+
+  /** Scrolling 32x32 wet foam scrub wave line skimming across road under sweeper brushes. */
+  _createWaterFoam() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const crest = Math.sin((x / w) * Math.PI * 6) * 4 + 10;
+          if (y >= crest && y < crest + 6) px(ctx, x, y, '#ffffff');
+          else if (y >= crest + 6 && y < crest + 13) px(ctx, x, y, bayer2(x, y) === 0 ? '#d8fbff' : '#6ef7ff');
+          else if (y >= crest + 13 && y < 30 && bayer2(x, y) < 2) px(ctx, x, y, '#2ce8f5');
+        }
+      }
+    });
+  }
+
   _createWelcomeBanner() {
     return makePixelTexture(
       64,
@@ -706,6 +877,301 @@ export class PixelTextures {
             px(ctx, x, y, `rgb(${r},${g},${bl})`);
           }
         }
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Crisp 32x32 tailored Megabonk Thug jacket front: dark-slate lapels, white V-neck undershirt, accent tie, dark outline. */
+  _createThugJacket(main, shade, tieColor) {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, main, w, h);
+        // Subtle crisp side shading & dark outline border
+        px(ctx, 0, 0, '#14171f', 2, h);
+        px(ctx, w - 2, 0, '#14171f', 2, h);
+        px(ctx, 0, 0, '#14171f', w, 1);
+        px(ctx, 0, h - 2, '#14171f', w, 2);
+        px(ctx, 2, 1, shade, 3, h - 3);
+        px(ctx, w - 5, 1, shade, 3, h - 3);
+
+        // Clean bright white V-neck undershirt
+        for (let y = 1; y < 14; y++) {
+          const half = Math.max(1, Math.round(7 - y * 0.48));
+          px(ctx, 16 - half, y, y < 3 ? '#ffffff' : '#f1ede4', half * 2, 1);
+        }
+        // Sharp tailored dark lapels framing the V-neck
+        for (let y = 1; y < 15; y++) {
+          const lx = Math.max(3, 9 + Math.floor(y * 0.45));
+          const rx = w - lx - 3;
+          px(ctx, lx - 3, y, '#434b5c', 3, 1);
+          px(ctx, lx, y, '#14171f', 1, 1);
+          px(ctx, rx, y, '#14171f', 1, 1);
+          px(ctx, rx + 1, y, '#434b5c', 3, 1);
+        }
+        // Vibrant accent tie / neck scarf strip
+        px(ctx, 14, 2, tieColor, 4, 3);
+        px(ctx, 15, 5, tieColor, 2, 10);
+        // Crisp belt & metal buckle
+        px(ctx, 2, h - 6, '#1a1c22', w - 4, 4);
+        px(ctx, 13, h - 6, '#d9a441', 6, 4);
+        px(ctx, 15, h - 5, '#1a1c22', 2, 2);
+        // Neat chest pocket & clean buttons
+        px(ctx, 20, 12, '#14171f', 6, 1);
+        px(ctx, 20, 11, '#ff4757', 4, 1);
+        px(ctx, 15, 18, '#14171f', 2, 2);
+        px(ctx, 15, 22, '#14171f', 2, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Crisp 32x32 cuffed jacket sleeve with white shirt cuff peeking out. */
+  _createThugSleeve(main, shade) {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, main, w, h);
+        px(ctx, 0, 0, '#14171f', 2, h);
+        px(ctx, w - 2, 0, '#14171f', 2, h);
+        px(ctx, 2, 0, shade, 5, h);
+        px(ctx, 0, h - 6, '#14171f', w, 2);
+        px(ctx, 2, h - 4, '#f1ede4', w - 4, 3); // crisp white cuff
+        px(ctx, 0, h - 1, '#14171f', w, 1);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Crisp 32x32 dark trousers tapering cleanly into cuffed leather boots. */
+  _createThugPants(pantCol, bootCol) {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, pantCol, w, 21);
+        px(ctx, 0, 0, '#12141a', 2, h);
+        px(ctx, w - 2, 0, '#12141a', 2, h);
+        px(ctx, 2, 0, '#373e4d', 4, 20);
+        // Clean pant cuff & leather boot
+        px(ctx, 0, 20, '#12141a', w, 2);
+        px(ctx, 0, 22, bootCol, w, 10);
+        px(ctx, 4, 23, '#3c404a', 10, 2); // crisp boot toe highlight
+        px(ctx, 0, 29, '#0b0c10', w, 3); // sole
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Crisp 32x32 Megabonk Thug front face: warm sunlit skin, bandana strip, dark sunglasses w/ white glare, firm frown. */
+  _createThugFace(bandanaColor) {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#e8a87c', w, h);
+        // Dark-pixel edge shading
+        px(ctx, 0, 0, '#9e623d', 2, h);
+        px(ctx, w - 2, 0, '#9e623d', 2, h);
+        px(ctx, 0, h - 2, '#9e623d', w, 2);
+        // Subtle sunlit cheek highlight
+        px(ctx, 4, 18, '#f6c7a3', 6, 4);
+        px(ctx, 22, 18, '#f6c7a3', 6, 4);
+        // Vibrant bandana forehead wrap
+        px(ctx, 0, 0, '#1e1014', w, 1);
+        px(ctx, 0, 1, bandanaColor, w, 8);
+        px(ctx, 0, 7, '#1e1014', w, 2);
+        px(ctx, 3, 3, '#fff0b3', 3, 2);
+        px(ctx, 24, 3, '#fff0b3', 3, 2);
+        // Sharp dark pixel sunglasses with crisp white diagonal glare
+        px(ctx, 2, 12, '#101218', 28, 3);
+        px(ctx, 3, 12, '#101218', 11, 7);
+        px(ctx, 18, 12, '#101218', 11, 7);
+        px(ctx, 5, 13, '#ffffff', 3, 1);
+        px(ctx, 6, 14, '#8ad8ff', 2, 2);
+        px(ctx, 20, 13, '#ffffff', 3, 1);
+        px(ctx, 21, 14, '#8ad8ff', 2, 2);
+        // Nose shadow & determined frown
+        px(ctx, 15, 20, '#b5734a', 2, 3);
+        px(ctx, 11, 25, '#593320', 10, 2);
+        px(ctx, 10, 26, '#593320', 2, 2);
+        px(ctx, 20, 26, '#593320', 2, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Clean 32x32 bandana texture with subtle pattern & crisp border. */
+  _createThugBandanaClean(main, accent) {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, main, w, h);
+      px(ctx, 0, 0, '#1e1014', w, 2);
+      px(ctx, 0, h - 2, '#1e1014', w, 2);
+      for (let x = 3; x < w; x += 8) {
+        px(ctx, x, 10, accent, 3, 3);
+        px(ctx, (x + 4) % w, 20, accent, 2, 2);
+      }
+      px(ctx, 0, 4, '#ffffff', w, 1);
+    });
+  }
+
+  /** Immaculate 32x32 white double-breasted Mayor suit with gold buttons, crisp lapels & edge shading. */
+  _createMayorSuit() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#f8fafc', w, h);
+        // Crisp slate-pixel outline so white suit pops sharply in golden sun!
+        px(ctx, 0, 0, '#475569', 2, h);
+        px(ctx, w - 2, 0, '#475569', 2, h);
+        px(ctx, 0, 0, '#475569', w, 1);
+        px(ctx, 0, h - 2, '#475569', w, 2);
+        px(ctx, 2, 1, '#dbe4ef', 4, h - 3);
+        px(ctx, w - 6, 1, '#dbe4ef', 4, h - 3);
+        // Clean navy dress shirt V-neck & gold cravat
+        for (let y = 1; y < 12; y++) {
+          const half = Math.max(1, Math.round(6 - y * 0.48));
+          px(ctx, 16 - half, y, '#1e3a6e', half * 2, 1);
+        }
+        px(ctx, 14, 2, '#f5c036', 4, 8);
+        // Tailored double-breasted lapels
+        for (let y = 1; y < 14; y++) {
+          const lx = 9 + Math.floor(y * 0.45);
+          const rx = w - lx - 2;
+          px(ctx, lx, y, '#64748b', 2, 1);
+          px(ctx, rx, y, '#64748b', 2, 1);
+        }
+        // Gleaming gold double-breasted buttons
+        for (const by of [15, 21]) {
+          px(ctx, 10, by, '#f5c036', 3, 3);
+          px(ctx, 11, by, '#fff3b0', 1, 1);
+          px(ctx, 19, by, '#f5c036', 3, 3);
+          px(ctx, 20, by, '#fff3b0', 1, 1);
+        }
+        // Crimson pocket square
+        px(ctx, 21, 10, '#e62e2d', 5, 2);
+        px(ctx, 20, 12, '#475569', 7, 1);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Clean 32x32 Mayor white jacket sleeve with gleaming gold cuff stripes. */
+  _createMayorSleeve() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#f8fafc', w, h);
+        px(ctx, 0, 0, '#475569', 2, h);
+        px(ctx, w - 2, 0, '#475569', 2, h);
+        px(ctx, 2, 0, '#dbe4ef', 5, h);
+        px(ctx, 0, h - 7, '#1e3a6e', w, 3);
+        px(ctx, 0, h - 4, '#f5c036', w, 2);
+        px(ctx, 0, h - 2, '#475569', w, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Crisp 32x32 El Alcalde Limpio face: stern skin, furrowed silver brows, intense eyes, white handlebar mustache base. */
+  _createMayorFace() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#f4c7a4', w, h);
+        px(ctx, 0, 0, '#a6714c', 2, h);
+        px(ctx, w - 2, 0, '#a6714c', 2, h);
+        px(ctx, 0, h - 2, '#a6714c', w, 2);
+        // Rosy stern cheeks
+        px(ctx, 3, 17, '#e89d86', 5, 4);
+        px(ctx, 24, 17, '#e89d86', 5, 4);
+        // Furrowed angry silver-gray eyebrows
+        px(ctx, 5, 7, '#64748b', 8, 3);
+        px(ctx, 9, 9, '#475569', 5, 2);
+        px(ctx, 19, 7, '#64748b', 8, 3);
+        px(ctx, 18, 9, '#475569', 5, 2);
+        // Determined sharp eyes
+        px(ctx, 7, 12, '#ffffff', 5, 4);
+        px(ctx, 9, 13, '#1e293b', 3, 3);
+        px(ctx, 20, 12, '#ffffff', 5, 4);
+        px(ctx, 20, 13, '#1e293b', 3, 3);
+        // Bold iconic white pixel handlebar mustache
+        px(ctx, 5, 20, '#ffffff', 22, 4);
+        px(ctx, 3, 21, '#e2e8f0', 4, 4);
+        px(ctx, 25, 21, '#e2e8f0', 4, 4);
+        px(ctx, 11, 24, '#94a3b8', 10, 1);
+        // Scowl chin line
+        px(ctx, 13, 26, '#875138', 6, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Slicked-back 32x32 silver-gray pixel hair for El Alcalde Limpio. */
+  _createMayorHair() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, '#cbd5e1', w, h);
+      for (let x = 0; x < w; x += 4) {
+        px(ctx, x, 0, '#94a3b8', 2, h);
+        px(ctx, x + 2, 0, '#f1f5f9', 1, h);
+      }
+      px(ctx, 0, 0, '#475569', w, 2);
+      px(ctx, 0, h - 2, '#64748b', w, 2);
+    });
+  }
+
+  /** Vibrant crimson-and-gold diagonal municipal sash texture (32x32). */
+  _createMayorSash() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, '#d8202c', w, h);
+      px(ctx, 0, 0, '#f5c036', 4, h);
+      px(ctx, w - 4, 0, '#f5c036', 4, h);
+      px(ctx, 4, 0, '#780b10', 1, h);
+      px(ctx, w - 5, 0, '#780b10', 1, h);
+      px(ctx, 11, 11, '#fff3b0', 10, 10);
+      px(ctx, 13, 13, '#d8202c', 6, 6);
+    });
+  }
+
+  /** Detailed gold-and-navy pixel megaphone / soap-cannon controller texture (32x32). */
+  _createMayorMegaphone() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, '#f5c036', w, h);
+      px(ctx, 0, 0, '#1e3a6e', w, 8);
+      px(ctx, 0, 24, '#1e3a6e', w, 8);
+      px(ctx, 0, 14, '#2ce8f5', w, 4); // cyan soap-pressure band
+      px(ctx, 0, 7, '#0f172a', w, 2);
+      px(ctx, 0, 23, '#0f172a', w, 2);
+    });
+  }
+
+  /** Clean transparent 16x16 red tomato splat decal stamped on the Mayor's white suit. */
+  _createMayorSplatDecal() {
+    return makePixelTexture(
+      16,
+      16,
+      (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        const core = '#e62e2d';
+        const edge = '#a3161b';
+        const shine = '#ff7d6b';
+        px(ctx, 4, 4, edge, 8, 8);
+        px(ctx, 3, 5, edge, 10, 6);
+        px(ctx, 5, 3, edge, 6, 10);
+        px(ctx, 5, 5, core, 6, 6);
+        px(ctx, 4, 6, core, 8, 4);
+        px(ctx, 6, 6, shine, 2, 2);
+        // Clean pixel splash droplets
+        px(ctx, 1, 3, core, 2, 2);
+        px(ctx, 13, 2, edge, 2, 2);
+        px(ctx, 12, 12, core, 2, 2);
+        px(ctx, 2, 12, edge, 2, 2);
       },
       { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
     );

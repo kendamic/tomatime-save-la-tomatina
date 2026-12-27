@@ -1,10 +1,12 @@
+import { STAGE_THEMES, STYLE_RANKS } from '../config/constants.js';
+
 /**
- * Minimal retro HUD & overlay controller.
- * Active gameplay UI is strictly minimal:
- * - Bottom-left SHIFT boost/dash cooldown bar (white/neutral on clean stone,
- *   bright crimson red #E62E2D with glow/border on red tomato paint).
- * - Contextual crosshair prompt ("CLICK TO GRAB TOMATO") only when aiming at
- *   a pickable cart tomato while empty-handed.
+ * Clean retro HUD (Phase 4 Surgical — Seamless 2-Stage Chase, no Spider-Sense, no stage buttons):
+ * - Top-center: Mayor HP Bar + horizontal Bus Progress Tracker (Start -> City Hall) + callouts
+ * - Right: Compact Style Rank Meter
+ * - Bottom-left: HP, Slow-Mo (flashes on +45% kill refill!), SHIFT Slide bar, [Q] Eat Hard Tomato
+ * - Center: Crisp crosshair ONLY (pulses CATCH! or DODGE! directly when aiming at incoming threat)
+ * - Victory / Defeat overlays with single Play Again / Retry (R) button.
  */
 export class HUDManager {
   constructor() {
@@ -13,128 +15,255 @@ export class HUDManager {
     this.errorEl = document.getElementById('hud-error');
     this.crosshair = document.getElementById('crosshair');
 
-    // Minimal active HUD elements
     this.gameHud = document.getElementById('game-hud');
+    this.topCenter = document.getElementById('hud-top-center');
+    this.bossFill = document.getElementById('hud-boss-fill');
+    this.bossHpText = document.getElementById('hud-boss-hp-text');
+    this.busIcon = document.getElementById('hud-bus-icon');
+    this.stageBadge = document.getElementById('hud-stage-badge');
+    this.calloutEl = document.getElementById('hud-callout');
+    this.eatBadge = document.getElementById('hud-eat-badge');
+
+    this.stylePanel = document.getElementById('hud-style');
+    this.styleRankEl = document.getElementById('hud-style-rank');
+    this.styleLabelEl = document.getElementById('hud-style-label');
+    this.styleFill = document.getElementById('hud-style-fill');
+
+    this.hpTextEl = document.getElementById('hud-hp-text');
+    this.hpFill = document.getElementById('hud-hp-fill');
+    this.slowMoPanel = document.getElementById('hud-slowmo-panel');
+    this.slowMoTextEl = document.getElementById('hud-slowmo-text');
+    this.slowMoFill = document.getElementById('hud-slowmo-fill');
     this.dashPanel = document.getElementById('hud-dash-panel');
     this.dashTextEl = document.getElementById('hud-dash-text');
     this.dashFill = document.getElementById('hud-dash-fill');
-    this.grabPrompt = document.getElementById('hud-grab-prompt');
-    this.speedAura = document.getElementById('speed-aura');
 
+    this.grabPrompt = document.getElementById('hud-grab-prompt');
+    this.radialSpeedLines = document.getElementById('radial-speed-lines');
+    this.speedAura = document.getElementById('speed-aura');
+    this.rushAura = document.getElementById('rush-aura');
+    this.slowMoVignette = document.getElementById('slowmo-vignette');
+    this.damageFlash = document.getElementById('damage-flash');
+
+    this.endOverlay = document.getElementById('hud-end-overlay');
+    this.endTitle = document.getElementById('hud-end-title');
+    this.endSub = document.getElementById('hud-end-sub');
+    this.statTime = document.getElementById('stat-time');
+    this.statRank = document.getElementById('stat-rank');
+    this.statKos = document.getElementById('stat-kos');
+    this.btnRetry = document.getElementById('btn-retry-stage');
+
+    this._calloutTimer = 0;
+    this._refillFlashTimer = 0;
     this._lastOnRed = null;
+    this._lastIsRushing = false;
     this._lastDashText = '';
-    this._lastCanGrab = false;
+    this._lastPromptMode = 'none';
+    this._lastRankId = '';
+    this._lastStage = -1;
 
     this._onEnterCallback = null;
-    this._handleEnterClick = this._handleEnterClick.bind(this);
+    this._onRetryCallback = null;
 
     if (this.overlay) {
-      this.overlay.addEventListener('click', this._handleEnterClick);
+      this.overlay.addEventListener('click', (e) => {
+        if (e.target === this.enterButton) e.stopPropagation();
+        this.clearError();
+        if (this._onEnterCallback) this._onEnterCallback();
+      });
     }
+    if (this.btnRetry) this.btnRetry.addEventListener('click', () => this._onRetryCallback && this._onRetryCallback());
   }
 
-  /** @param {() => void} callback */
-  onEnterClick(callback) {
-    this._onEnterCallback = callback;
+  onEnterClick(cb) { this._onEnterCallback = cb; }
+  onRetryStage(cb) { this._onRetryCallback = cb; }
+
+  showCallout(text, duration = 1.25, color = '#ffe66d') {
+    if (!this.calloutEl) return;
+    this.calloutEl.textContent = text;
+    this.calloutEl.style.color = color;
+    this.calloutEl.classList.add('is-visible');
+    this._calloutTimer = duration;
   }
 
-  _handleEnterClick(event) {
-    if (event.target === this.enterButton) {
-      event.stopPropagation();
-    }
-    this.clearError();
-    if (this._onEnterCallback) {
-      this._onEnterCallback();
-    }
+  flashSlowMoRefill() {
+    this._refillFlashTimer = 0.42;
+    if (this.slowMoPanel) this.slowMoPanel.classList.add('is-refill-flash');
   }
 
-  /**
-   * Updates overlay visibility, crosshair, and active HUD visibility.
-   * @param {boolean} locked
-   * @param {boolean} [hasEntered=false]
-   */
+  hideEndScreen() {
+    if (this.endOverlay) this.endOverlay.classList.remove('is-visible');
+  }
+
+  showVictory({ timeSec, rankId, kos }) {
+    if (!this.endOverlay) return;
+    this.endTitle.textContent = 'La Tomatina Saved!';
+    this.endTitle.style.color = '#ffe66d';
+    this.endSub.textContent = 'El Alcalde Limpio was drenched!';
+    this.statTime.textContent = `Time: ${timeSec.toFixed(1)}s`;
+    this.statRank.textContent = `Rank: ${rankId}`;
+    this.statKos.textContent = `Thugs KO: ${kos}`;
+    this.btnRetry.textContent = 'Play Again';
+    this.endOverlay.classList.add('is-visible');
+  }
+
+  showDefeat(reason, { timeSec, rankId, kos }) {
+    if (!this.endOverlay) return;
+    this.endTitle.textContent = reason === 'escaped' ? 'The Festival Was Cleaned!' : 'Knocked Out!';
+    this.endTitle.style.color = '#ff4b4b';
+    this.endSub.textContent = reason === 'escaped' ? 'The Mayor reached City Hall Gate!' : 'Overwhelmed by Hard Tomatoes!';
+    this.statTime.textContent = `Time: ${timeSec.toFixed(1)}s`;
+    this.statRank.textContent = `Rank: ${rankId}`;
+    this.statKos.textContent = `Thugs KO: ${kos}`;
+    this.btnRetry.textContent = 'Retry (R)';
+    this.endOverlay.classList.add('is-visible');
+  }
+
   setLocked(locked, hasEntered = false) {
-    if (this.overlay) {
-      this.overlay.classList.toggle('is-hidden', locked);
-    }
+    if (this.overlay) this.overlay.classList.toggle('is-hidden', locked);
     if (this.crosshair) {
       this.crosshair.classList.toggle('is-visible', locked);
+      if (!locked) this.crosshair.classList.remove('is-catch', 'is-dodge');
     }
-    if (this.gameHud) {
-      this.gameHud.classList.toggle('is-visible', locked);
-    }
-    if (!locked && this.grabPrompt) {
-      this.grabPrompt.classList.remove('is-visible');
-      this._lastCanGrab = false;
-    }
-    if (!locked && this.speedAura) {
-      this.speedAura.classList.remove('is-active');
+    if (this.gameHud) this.gameHud.classList.toggle('is-visible', locked);
+    if (this.topCenter) this.topCenter.classList.toggle('is-visible', locked);
+    if (this.stylePanel) this.stylePanel.classList.toggle('is-visible', locked);
+    if (!locked) {
+      if (this.grabPrompt) this.grabPrompt.classList.remove('is-visible', 'is-catch', 'is-dodge');
+      if (this.speedAura) this.speedAura.classList.remove('is-active');
+      if (this.radialSpeedLines) {
+        this.radialSpeedLines.style.opacity = '0';
+        this.radialSpeedLines.classList.remove('is-crimson');
+      }
+      if (this.rushAura) this.rushAura.classList.remove('is-active', 'is-chili');
+      if (this.slowMoVignette) this.slowMoVignette.classList.remove('is-active');
+      if (this.damageFlash) this.damageFlash.style.opacity = '0';
       this._lastOnRed = null;
+      this._lastIsRushing = false;
+      this._lastPromptMode = 'none';
     }
     if (this.enterButton && !locked) {
-      this.enterButton.textContent = hasEntered
-        ? 'Click to Resume Plaza'
-        : 'Click to Enter Plaza';
+      this.enterButton.textContent = hasEntered ? 'Click to Resume Plaza' : 'Click to Enter Plaza';
     }
   }
 
-  /**
-   * Updates minimal active HUD state cleanly without redundant DOM writes.
-   * @param {{
-   *   onRedPaint: boolean,
-   *   isDashing: boolean,
-   *   dashReadyRatio: number,
-   *   dashRemaining: number,
-   *   canGrabTomato: boolean,
-   * }} state
-   */
-  updateGameplayHUD({ onRedPaint, isDashing, dashReadyRatio, dashRemaining, canGrabTomato }) {
-    // SHIFT Boost/Dash ignition + screen-edge red speed aura on red tomato paint
-    if (onRedPaint !== this._lastOnRed) {
+  updateGameplayHUD(state) {
+    const {
+      delta, stageLevel, bossHp, bossMaxHp, busProgress,
+      hp, maxHp, damageFlash, stamina, maxStamina, inSlowMo,
+      onRedPaint, isRushing, isChiliRush, horizSpeed = 0,
+      isDashing, dashReadyRatio, dashRemaining,
+      holdingHard, promptMode, styleScore,
+    } = state;
+
+    if (this._calloutTimer > 0) {
+      this._calloutTimer = Math.max(0, this._calloutTimer - delta);
+      if (this._calloutTimer <= 0 && this.calloutEl) this.calloutEl.classList.remove('is-visible');
+    }
+
+    if (this._refillFlashTimer > 0) {
+      this._refillFlashTimer = Math.max(0, this._refillFlashTimer - delta);
+      if (this._refillFlashTimer <= 0 && this.slowMoPanel) this.slowMoPanel.classList.remove('is-refill-flash');
+    }
+
+    if (this.bossFill) this.bossFill.style.width = `${Math.max(0, (bossHp / bossMaxHp) * 100).toFixed(1)}%`;
+    if (this.bossHpText) this.bossHpText.textContent = `${Math.ceil(bossHp)} / ${bossMaxHp}`;
+    if (this.busIcon) this.busIcon.style.left = `${(busProgress * 100).toFixed(1)}%`;
+
+    if (stageLevel !== this._lastStage && this.stageBadge) {
+      this._lastStage = stageLevel;
+      const isFinal = stageLevel >= 2;
+      const t = STAGE_THEMES[isFinal ? 2 : 1];
+      this.stageBadge.textContent = isFinal ? `Stage 2 — Final · ${t.name}` : `Stage 1 · ${t.name}`;
+    }
+
+    let rank = STYLE_RANKS[0];
+    let nextMin = STYLE_RANKS[1].min;
+    for (let i = STYLE_RANKS.length - 1; i >= 0; i--) {
+      if (styleScore >= STYLE_RANKS[i].min) {
+        rank = STYLE_RANKS[i];
+        nextMin = STYLE_RANKS[i + 1]?.min ?? rank.min + 35;
+        break;
+      }
+    }
+    if (rank.id !== this._lastRankId && this.styleRankEl && this.styleLabelEl) {
+      this._lastRankId = rank.id;
+      this.styleRankEl.textContent = rank.id;
+      this.styleRankEl.style.color = rank.color;
+      this.styleLabelEl.textContent = rank.label;
+    }
+    if (this.styleFill) {
+      this.styleFill.style.width = `${Math.max(0, Math.min(100, ((styleScore - rank.min) / Math.max(1, nextMin - rank.min)) * 100)).toFixed(0)}%`;
+      this.styleFill.style.background = rank.color;
+    }
+
+    if (this.hpFill) this.hpFill.style.width = `${Math.max(0, (hp / maxHp) * 100).toFixed(0)}%`;
+    if (this.hpTextEl) this.hpTextEl.textContent = `${Math.ceil(hp)}`;
+
+    if (this.slowMoFill) this.slowMoFill.style.width = `${Math.max(0, (stamina / maxStamina) * 100).toFixed(0)}%`;
+    if (this.slowMoTextEl) {
+      this.slowMoTextEl.textContent = this._refillFlashTimer > 0 ? '+SLOW-MO!' : `${Math.round(stamina)}`;
+    }
+    if (this.slowMoPanel) {
+      this.slowMoPanel.classList.toggle('is-fast-charge', onRedPaint && !inSlowMo && stamina < maxStamina - 1);
+    }
+
+    if (this.eatBadge) this.eatBadge.classList.toggle('is-visible', holdingHard);
+    if (this.slowMoVignette) this.slowMoVignette.classList.toggle('is-active', inSlowMo);
+    if (this.rushAura) {
+      this.rushAura.classList.toggle('is-active', isRushing);
+      this.rushAura.classList.toggle('is-chili', isRushing && isChiliRush);
+    }
+    if (this.damageFlash) this.damageFlash.style.opacity = damageFlash > 0.01 ? `${(damageFlash * 0.85).toFixed(2)}` : '0';
+
+    // Dynamic outer radial speed-lines scaled cleanly by real horizontal speed!
+    if (this.radialSpeedLines) {
+      if (inSlowMo || horizSpeed < 6.0) {
+        this.radialSpeedLines.style.opacity = '0';
+      } else {
+        const norm = Math.max(0, Math.min(1, (horizSpeed - 6.0) / 14.0));
+        const modeBoost = isRushing ? 0.65 : onRedPaint ? 0.45 : 0.24;
+        this.radialSpeedLines.style.opacity = Math.min(0.75, norm * modeBoost).toFixed(2);
+        this.radialSpeedLines.classList.toggle('is-crimson', Boolean(isRushing || onRedPaint));
+      }
+    }
+
+    if (onRedPaint !== this._lastOnRed || Boolean(isRushing) !== this._lastIsRushing) {
       this._lastOnRed = onRedPaint;
+      this._lastIsRushing = Boolean(isRushing);
       if (this.dashPanel) {
-        this.dashPanel.classList.toggle('is-red-boost', onRedPaint);
+        this.dashPanel.classList.toggle('is-red-boost', onRedPaint || this._lastIsRushing);
       }
-      if (this.speedAura) {
-        this.speedAura.classList.toggle('is-active', onRedPaint);
-      }
+      if (this.speedAura) this.speedAura.classList.toggle('is-active', onRedPaint || this._lastIsRushing);
     }
 
     if (this.dashFill && this.dashTextEl) {
       const clamped = Math.max(0, Math.min(1, dashReadyRatio));
       this.dashFill.style.width = `${(clamped * 100).toFixed(0)}%`;
-
       const isReady = clamped >= 0.999 && !isDashing;
       const label = isDashing ? 'Slide!' : isReady ? 'Ready' : `${dashRemaining.toFixed(1)}s`;
-      if (label !== this._lastDashText) {
-        this._lastDashText = label;
-        this.dashTextEl.textContent = label;
+      if (label !== this._lastDashText) { this._lastDashText = label; this.dashTextEl.textContent = label; }
+    }
+
+    if (promptMode !== this._lastPromptMode) {
+      this._lastPromptMode = promptMode;
+      if (this.crosshair) {
+        this.crosshair.classList.toggle('is-catch', promptMode === 'catch');
+        this.crosshair.classList.toggle('is-dodge', promptMode === 'dodge');
+      }
+      if (this.grabPrompt) {
+        this.grabPrompt.classList.toggle('is-visible', promptMode !== 'none');
+        this.grabPrompt.classList.toggle('is-catch', promptMode === 'catch');
+        this.grabPrompt.classList.toggle('is-dodge', promptMode === 'dodge');
+        if (promptMode === 'catch') this.grabPrompt.textContent = 'CATCH!';
+        else if (promptMode === 'dodge') this.grabPrompt.textContent = 'DODGE!';
+        else if (promptMode === 'grab') this.grabPrompt.textContent = 'Click to Grab Tomato';
       }
     }
-
-    // Contextual crosshair prompt shown strictly when empty-handed & aiming near cart tomato
-    if (this.grabPrompt && canGrabTomato !== this._lastCanGrab) {
-      this._lastCanGrab = canGrabTomato;
-      this.grabPrompt.classList.toggle('is-visible', canGrabTomato);
-    }
   }
 
-  /** @param {string} message */
-  showError(message) {
-    if (this.errorEl) {
-      this.errorEl.textContent = message;
-    }
-  }
-
-  clearError() {
-    if (this.errorEl) {
-      this.errorEl.textContent = '';
-    }
-  }
-
-  dispose() {
-    if (this.overlay) {
-      this.overlay.removeEventListener('click', this._handleEnterClick);
-    }
-  }
+  getRankId() { return this._lastRankId || 'D'; }
+  showError(msg) { if (this.errorEl) this.errorEl.textContent = msg; }
+  clearError() { if (this.errorEl) this.errorEl.textContent = ''; }
+  dispose() {}
 }

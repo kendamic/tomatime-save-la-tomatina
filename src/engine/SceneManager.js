@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, LIGHTING, PLAYER, RENDER } from '../config/constants.js';
+import { COLORS, LIGHTING, PLAYER, RENDER, STAGE_THEMES } from '../config/constants.js';
 import { PixelTextures } from '../graphics/PixelTextures.js';
 
 /**
@@ -46,11 +46,17 @@ export class SceneManager {
 
     this._clouds = [];
     this._sunLight = null;
+    this._hemiLight = null;
+    this._fillLight = null;
+    this._skyMat = null;
+    this._sunOffset = { ...LIGHTING.SUN_OFFSET };
     this._sunTarget = new THREE.Object3D();
     this.scene.add(this._sunTarget);
 
     this._setupLighting();
     this._setupSkyAndClouds();
+    this._setupWindStreaks();
+    this.setStageLighting(1);
 
     this._onResize = this._handleResize.bind(this);
     window.addEventListener('resize', this._onResize);
@@ -64,13 +70,13 @@ export class SceneManager {
 
   _setupLighting() {
     // Warm sky blue top + terracotta ground bounce for lively indie contrast
-    const hemiLight = new THREE.HemisphereLight(
+    this._hemiLight = new THREE.HemisphereLight(
       COLORS.HEMI_SKY,
       COLORS.HEMI_GROUND,
       LIGHTING.HEMI_INTENSITY
     );
-    hemiLight.position.set(0, 60, -75);
-    this.scene.add(hemiLight);
+    this._hemiLight.position.set(0, 60, 0);
+    this.scene.add(this._hemiLight);
 
     // Golden-hour Mediterranean directional sun following player Z for crisp shadows
     this._sunLight = new THREE.DirectionalLight(COLORS.SUNLIGHT, LIGHTING.SUN_INTENSITY);
@@ -88,34 +94,34 @@ export class SceneManager {
     this._sunLight.shadow.camera.top = b;
     this._sunLight.shadow.camera.bottom = -b;
     this._sunLight.shadow.camera.near = 6;
-    this._sunLight.shadow.camera.far = 135;
+    this._sunLight.shadow.camera.far = 155;
     this._sunLight.shadow.bias = -0.0006;
     this._sunLight.shadow.normalBias = 0.04;
     this._sunLight.target = this._sunTarget;
-    this._sunTarget.position.set(0, 0, -25);
+    this._sunTarget.position.set(0, 0, 60);
     this.scene.add(this._sunLight);
 
     // Cool sky fill light from opposite side to keep shaded facades readable
-    const fillLight = new THREE.DirectionalLight(COLORS.FILL_LIGHT, LIGHTING.FILL_INTENSITY);
-    fillLight.position.set(
+    this._fillLight = new THREE.DirectionalLight(COLORS.FILL_LIGHT, LIGHTING.FILL_INTENSITY);
+    this._fillLight.position.set(
       LIGHTING.FILL_POSITION.x,
       LIGHTING.FILL_POSITION.y,
       LIGHTING.FILL_POSITION.z
     );
-    this.scene.add(fillLight);
+    this.scene.add(this._fillLight);
   }
 
   _setupSkyAndClouds() {
     // Stylized pixel-art golden-hour sky dome
-    const skyGeo = new THREE.SphereGeometry(280, 16, 12);
-    const skyMat = new THREE.MeshBasicMaterial({
+    const skyGeo = new THREE.SphereGeometry(340, 16, 12);
+    this._skyMat = new THREE.MeshBasicMaterial({
       map: this.textures.skyGradient,
       side: THREE.BackSide,
       fog: false,
       depthWrite: false,
     });
-    const skyDome = new THREE.Mesh(skyGeo, skyMat);
-    skyDome.position.set(0, 0, -75);
+    const skyDome = new THREE.Mesh(skyGeo, this._skyMat);
+    skyDome.position.set(0, 0, 0);
     this.scene.add(skyDome);
 
     // Blocky floating low-poly indie clouds drifting overhead
@@ -178,6 +184,91 @@ export class SceneManager {
     this.scene.add(sunDisc);
   }
 
+  /** Lightweight 3D horizontal pixel wind-streak motes rushing past camera periphery during high-speed runs! */
+  _setupWindStreaks() {
+    this._windGroup = new THREE.Group();
+    this._windGroup.name = 'PeripheralWindStreaks';
+    this._windStreaks = [];
+    this._windMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      fog: false,
+    });
+    const geo = new THREE.BoxGeometry(0.035, 0.025, 1.35);
+    for (let i = 0; i < 20; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const mesh = new THREE.Mesh(geo, this._windMat);
+      const bx = side * (1.25 + (i % 5) * 0.42);
+      const by = -0.75 + ((i * 7) % 10) * 0.16;
+      const bz = -1.6 - (i * 0.7) % 8.5;
+      mesh.position.set(bx, by, bz);
+      this._windGroup.add(mesh);
+      this._windStreaks.push({ mesh, bx, by, speedScale: 0.8 + (i % 4) * 0.22 });
+    }
+    this.camera.add(this._windGroup);
+  }
+
+  /** Animates peripheral 3D wind streaks scaled smoothly by real horizontal speed & boost mode. */
+  updateWindStreaks(rawDelta, horizSpeed, { onRedPaint = false, isRushing = false, isChiliRush = false } = {}) {
+    if (!this._windMat) return;
+    const minRun = 6.5;
+    const norm = Math.max(0, Math.min(1, (horizSpeed - minRun) / 14.0));
+    let targetOpacity = norm * (isRushing ? 0.58 : onRedPaint ? 0.44 : 0.22);
+    if (isRushing) this._windMat.color.setHex(isChiliRush ? 0xffd147 : 0xff5a52);
+    else if (onRedPaint) this._windMat.color.setHex(0xff6b5c);
+    else this._windMat.color.setHex(0xffffff);
+
+    this._windMat.opacity += (targetOpacity - this._windMat.opacity) * Math.min(1, rawDelta * 10);
+    if (this._windMat.opacity < 0.01) {
+      this._windGroup.visible = false;
+      return;
+    }
+    this._windGroup.visible = true;
+    const streakSpeed = Math.max(12, horizSpeed * 2.2);
+    for (let i = 0; i < this._windStreaks.length; i++) {
+      const s = this._windStreaks[i];
+      s.mesh.position.z += streakSpeed * s.speedScale * rawDelta;
+      s.mesh.scale.z = 0.7 + norm * 1.4;
+      if (s.mesh.position.z > -0.5) {
+        s.mesh.position.z = -10.5 - (i % 3) * 1.2;
+        s.mesh.position.x = s.bx;
+        s.mesh.position.y = s.by;
+      }
+    }
+  }
+
+  /** Switches sky/sun/fog lighting palette uniquely between Stage 1 (Golden Noon) & Stage 2 (Crimson Dusk). */
+  setStageLighting(stageLevel) {
+    const key = stageLevel >= 2 ? 2 : 1;
+    const theme = STAGE_THEMES[key];
+
+    if (this._sunLight) {
+      this._sunLight.color.setHex(theme.sunColor);
+      this._sunLight.intensity = theme.sunIntensity;
+    }
+    if (this._hemiLight) {
+      this._hemiLight.color.setHex(theme.hemiSky);
+      this._hemiLight.groundColor.setHex(theme.hemiGround);
+      this._hemiLight.intensity = theme.hemiIntensity;
+    }
+    if (this._fillLight) {
+      this._fillLight.color.setHex(theme.fillColor);
+      this._fillLight.intensity = theme.fillIntensity;
+    }
+    if (this.scene.fog) {
+      this.scene.fog.color.setHex(theme.fogColor);
+      this.scene.fog.density = theme.fogDensity;
+    }
+    this.scene.background = new THREE.Color(theme.fogColor);
+    this.renderer.toneMappingExposure = theme.exposure;
+    if (this._skyMat) {
+      this._skyMat.color.setHex(theme.skyTint);
+    }
+    this._sunOffset = { ...theme.sunOffset };
+  }
+
   /**
    * Animates drifting clouds and smoothly snaps directional sun shadows around playerZ.
    * @param {number} delta
@@ -191,13 +282,13 @@ export class SceneManager {
       }
     }
 
-    // Keep shadow frustum sharp around the player along the 170-unit street
+    // Keep shadow frustum sharp around the player along the 260-unit street
     const focusZ = Math.round(playerZ - 14);
     this._sunTarget.position.set(0, 0, focusZ);
     this._sunLight.position.set(
-      LIGHTING.SUN_OFFSET.x,
-      LIGHTING.SUN_OFFSET.y,
-      focusZ + LIGHTING.SUN_OFFSET.z
+      this._sunOffset.x,
+      this._sunOffset.y,
+      focusZ + this._sunOffset.z
     );
   }
 
