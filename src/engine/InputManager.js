@@ -1,0 +1,185 @@
+import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
+
+/**
+ * Handles keyboard input (WASD/Arrows, Shift, Space = Jump),
+ * mouse buttons, and Three.js PointerLockControls with safe rejection handling.
+ */
+export class InputManager {
+  /**
+   * @param {import('three').PerspectiveCamera} camera
+   * @param {HTMLElement} domElement
+   */
+  constructor(camera, domElement) {
+    this._domElement = domElement;
+    this.controls = new PointerLockControls(camera, domElement);
+
+    this._keys = new Set();
+    this._jumpQueued = false;
+    this.mouseDown = { left: false, right: false };
+
+    this._lockListeners = new Set();
+    this._unlockListeners = new Set();
+    this._errorListeners = new Set();
+
+    this._onKeyDown = this._handleKeyDown.bind(this);
+    this._onKeyUp = this._handleKeyUp.bind(this);
+    this._onMouseDown = this._handleMouseDown.bind(this);
+    this._onMouseUp = this._handleMouseUp.bind(this);
+    this._onBlur = this._handleBlur.bind(this);
+    this._onControlsLock = () => this._lockListeners.forEach((cb) => cb());
+    this._onControlsUnlock = () => {
+      this._clearInputs();
+      this._unlockListeners.forEach((cb) => cb());
+    };
+    this._onControlsError = () => this._errorListeners.forEach((cb) => cb());
+
+    this.controls.addEventListener('lock', this._onControlsLock);
+    this.controls.addEventListener('unlock', this._onControlsUnlock);
+    // PointerLockControls logs pointerlockerror instead of dispatching it,
+    // so listen directly on the document to surface clean UI feedback.
+    domElement.ownerDocument.addEventListener('pointerlockerror', this._onControlsError);
+
+    window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('mousedown', this._onMouseDown);
+    window.addEventListener('mouseup', this._onMouseUp);
+    window.addEventListener('blur', this._onBlur);
+  }
+
+  _handleKeyDown(event) {
+    const code = event.code;
+
+    if (
+      this.controls.isLocked &&
+      (code === 'Space' ||
+        code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight')
+    ) {
+      event.preventDefault();
+    }
+
+    if (code === 'Space' && !event.repeat && this.controls.isLocked) {
+      this._jumpQueued = true;
+    }
+
+    this._keys.add(code);
+  }
+
+  _handleKeyUp(event) {
+    this._keys.delete(event.code);
+  }
+
+  _handleMouseDown(event) {
+    if (!this.controls.isLocked) return;
+    if (event.button === 0) this.mouseDown.left = true;
+    if (event.button === 2) this.mouseDown.right = true;
+  }
+
+  _handleMouseUp(event) {
+    if (event.button === 0) this.mouseDown.left = false;
+    if (event.button === 2) this.mouseDown.right = false;
+  }
+
+  _handleBlur() {
+    this._clearInputs();
+  }
+
+  _clearInputs() {
+    this._keys.clear();
+    this._jumpQueued = false;
+    this.mouseDown.left = false;
+    this.mouseDown.right = false;
+  }
+
+  /**
+   * Returns normalized horizontal input vector relative to the camera facing.
+   * @returns {{ forward: number, right: number }}
+   */
+  getMoveInput() {
+    let forward = 0;
+    let right = 0;
+
+    if (this._keys.has('KeyW') || this._keys.has('ArrowUp')) forward += 1;
+    if (this._keys.has('KeyS') || this._keys.has('ArrowDown')) forward -= 1;
+    if (this._keys.has('KeyD') || this._keys.has('ArrowRight')) right += 1;
+    if (this._keys.has('KeyA') || this._keys.has('ArrowLeft')) right -= 1;
+
+    const length = Math.hypot(forward, right);
+    if (length > 1) {
+      forward /= length;
+      right /= length;
+    }
+
+    return { forward, right };
+  }
+
+  /** @returns {boolean} */
+  isSprinting() {
+    return this._keys.has('ShiftLeft') || this._keys.has('ShiftRight');
+  }
+
+  /** @returns {boolean} */
+  consumeJump() {
+    if (!this._jumpQueued) return false;
+    this._jumpQueued = false;
+    return true;
+  }
+
+  lock() {
+    if (this.controls.isLocked) return;
+    try {
+      const result = this._domElement.requestPointerLock();
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => this._onControlsError());
+      }
+    } catch {
+      this._onControlsError();
+    }
+  }
+
+  unlock() {
+    if (this.controls.isLocked) {
+      this.controls.unlock();
+    }
+  }
+
+  /** @returns {boolean} */
+  isLocked() {
+    return this.controls.isLocked;
+  }
+
+  /** @returns {import('three').Object3D} */
+  getObject() {
+    return this.controls.object;
+  }
+
+  /** @param {() => void} cb */
+  onLock(cb) {
+    this._lockListeners.add(cb);
+  }
+
+  /** @param {() => void} cb */
+  onUnlock(cb) {
+    this._unlockListeners.add(cb);
+  }
+
+  /** @param {() => void} cb */
+  onLockError(cb) {
+    this._errorListeners.add(cb);
+  }
+
+  dispose() {
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('mousedown', this._onMouseDown);
+    window.removeEventListener('mouseup', this._onMouseUp);
+    window.removeEventListener('blur', this._onBlur);
+
+    this.controls.removeEventListener('lock', this._onControlsLock);
+    this.controls.removeEventListener('unlock', this._onControlsUnlock);
+    this._domElement.ownerDocument.removeEventListener('pointerlockerror', this._onControlsError);
+    this.controls.dispose();
+  }
+}

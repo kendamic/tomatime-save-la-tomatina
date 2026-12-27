@@ -1,0 +1,652 @@
+import * as THREE from 'three';
+
+/**
+ * Deterministic PRNG (Mulberry32) so every pixel texture is reproducible.
+ * @param {number} seed
+ * @returns {() => number}
+ */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Simple 2x2 Bayer checkerboard helper for retro indie pixel dithering. */
+function bayer2(x, y) {
+  return ((x & 1) * 2 + (y & 1) * 3) % 4;
+}
+
+/**
+ * Helper to create a razor-sharp CanvasTexture with NearestFilter & no mipmaps.
+ * @param {number} width
+ * @param {number} height
+ * @param {(ctx: CanvasRenderingContext2D, w: number, h: number) => void} drawFn
+ * @param {object} [opts]
+ * @returns {THREE.CanvasTexture}
+ */
+function makePixelTexture(width, height, drawFn, opts = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  drawFn(ctx, width, height);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = opts.wrapS ?? THREE.RepeatWrapping;
+  tex.wrapT = opts.wrapT ?? THREE.RepeatWrapping;
+  if (opts.repeatX || opts.repeatY) {
+    tex.repeat.set(opts.repeatX ?? 1, opts.repeatY ?? 1);
+  }
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function px(ctx, x, y, color, w = 1, h = 1) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+/**
+ * Tiny 3x5 bitmap font strictly for crisp pixel-art banner lettering ("LA TOMATINA").
+ */
+const BITMAP_FONT = {
+  A: ['010', '101', '111', '101', '101'],
+  I: ['111', '010', '010', '010', '111'],
+  L: ['100', '100', '100', '100', '111'],
+  M: ['101', '111', '101', '101', '101'],
+  N: ['111', '101', '101', '101', '101'],
+  O: ['111', '101', '101', '101', '111'],
+  T: ['111', '010', '010', '010', '010'],
+  ' ': ['00', '00', '00', '00', '00'],
+};
+
+/**
+ * Procedural Megabonk-style pixel-art texture library (16x16 & 32x32).
+ * Zero external image files; every texture uses NearestFilter & generateMipmaps = false.
+ */
+export class PixelTextures {
+  constructor() {
+    this._all = [];
+
+    this.cobblestone = this._track(this._createCobblestone());
+    this.sidewalk = this._track(this._createSidewalk());
+    this.stuccoCream = this._track(this._createStucco(['#f5ead6', '#ede0c7', '#e5d4b6', '#faf2e4'], 101));
+    this.stuccoOchre = this._track(this._createStucco(['#e5a94c', '#dc9b3b', '#f0ba5d', '#cf8d32'], 202));
+    this.stuccoTerracotta = this._track(this._createStucco(['#d67a54', '#cc6b47', '#df8c68', '#bf5e3c'], 303));
+    this.roofTile = this._track(this._createRoofTile());
+    this.woodPlank = this._track(this._createWoodPlank());
+    this.crateSide = this._track(this._createCrateSide());
+    this.cartWheel = this._track(this._createCartWheel());
+    this.awningStripe = this._track(this._createAwningStripe());
+    this.archedDoor = this._track(this._createArchedDoor());
+    this.windowTerracotta = this._track(this._createShutteredWindow('#b84b2e', '#943820'));
+    this.windowTeal = this._track(this._createShutteredWindow('#2d7e73', '#1f5e56'));
+    this.ironBars = this._track(this._createIronBars());
+    this.stoneFountain = this._track(this._createStoneFountain());
+    this.water = this._track(this._createWater());
+    this.tomatoSkin = this._track(this._createTomatoSkin());
+    this.cityHallMarble = this._track(this._createMarble());
+    this.goldTrim = this._track(this._createGold());
+    this.glowMarker = this._track(this._createGlowMarker());
+    this.welcomeBanner = this._track(this._createWelcomeBanner());
+    this.skyGradient = this._track(this._createSkyGradient());
+    this.flagRed = this._track(this._createFlagCloth('#e32d35', '#b51822'));
+    this.flagGold = this._track(this._createFlagCloth('#f9c83c', '#d99e1a'));
+    this.flagWhite = this._track(this._createFlagCloth('#fbf6eb', '#ded3bf'));
+  }
+
+  _track(tex) {
+    this._all.push(tex);
+    return tex;
+  }
+
+  /**
+   * Creates a crisp NearestFilter clone with custom tiling repeat.
+   * @param {THREE.CanvasTexture} base
+   * @param {number} rx
+   * @param {number} ry
+   * @returns {THREE.CanvasTexture}
+   */
+  repeat(base, rx, ry) {
+    const tex = base.clone();
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    tex.needsUpdate = true;
+    return this._track(tex);
+  }
+
+  _createCobblestone() {
+    const rand = mulberry32(11);
+    const stones = ['#d9c7ad', '#cfb99c', '#e2d2b9', '#c4ad8f', '#cbb396'];
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      // Dark weathered mortar base
+      px(ctx, 0, 0, '#786654', w, h);
+
+      const rows = 4;
+      const cols = 4;
+      const cw = w / cols;
+      const ch = h / rows;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2) * (cw / 2);
+        for (let c = -1; c <= cols; c++) {
+          const sx = Math.floor(c * cw + offset);
+          const sy = Math.floor(r * ch);
+          const base = stones[Math.floor(rand() * stones.length)];
+
+          for (let py = 1; py < ch; py++) {
+            for (let pxx = 1; pxx < cw; pxx++) {
+              const tx = sx + pxx;
+              const ty = sy + py;
+              if (tx < 0 || tx >= w || ty < 0 || ty >= h) continue;
+
+              // Rounded corner skip for warm organic pixel stone look
+              if (
+                (pxx === 1 || pxx === cw - 1) &&
+                (py === 1 || py === ch - 1) &&
+                rand() > 0.35
+              ) {
+                continue;
+              }
+
+              let col = base;
+              if (py === 1) col = '#ede2cf'; // sunlit top lip
+              else if (py === ch - 1 || pxx === cw - 1) col = '#9c866d'; // bevel shadow
+              else if (rand() < 0.09) col = '#b39d82'; // speckle
+              else if (bayer2(tx, ty) === 0 && rand() < 0.35) col = '#e6d8c3';
+              px(ctx, tx, ty, col);
+            }
+          }
+
+          // Subtle pixel stone crack on occasional cobbles
+          if (rand() < 0.38) {
+            const cx = sx + 2 + Math.floor(rand() * (cw - 4));
+            const cy = sy + 2 + Math.floor(rand() * (ch - 4));
+            if (cx >= 0 && cx < w && cy >= 0 && cy < h) {
+              px(ctx, cx, cy, '#6b5948');
+              if (cx + 1 < w && cy + 1 < h) px(ctx, cx + 1, cy + 1, '#85705c');
+            }
+          }
+        }
+      }
+    });
+  }
+
+  _createSidewalk() {
+    const rand = mulberry32(22);
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      px(ctx, 0, 0, '#9e8d77', w, h);
+      const colors = ['#e5d9c6', '#dccdb6', '#ece2d1'];
+      for (let by = 0; by < 2; by++) {
+        for (let bx = 0; bx < 2; bx++) {
+          const sx = bx * 8;
+          const sy = by * 8;
+          const col = colors[(bx + by) % colors.length];
+          px(ctx, sx + 1, sy + 1, col, 7, 7);
+          px(ctx, sx + 1, sy + 1, '#f4ecde', 6, 1);
+          for (let i = 0; i < 4; i++) {
+            px(ctx, sx + 1 + Math.floor(rand() * 6), sy + 2 + Math.floor(rand() * 5), '#d0bfa6');
+          }
+        }
+      }
+    });
+  }
+
+  _createStucco(palette, seed) {
+    const rand = mulberry32(seed);
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, palette[0], w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const r = rand();
+          if (y < 2 && bayer2(x, y) < 2) {
+            px(ctx, x, y, palette[3]);
+          } else if (y > h - 3 && bayer2(x, y) === 0) {
+            px(ctx, x, y, palette[3]);
+          } else if (r < 0.22) {
+            px(ctx, x, y, palette[1]);
+          } else if (r > 0.87) {
+            px(ctx, x, y, palette[2]);
+          } else if (r > 0.96) {
+            px(ctx, x, y, palette[3]);
+          }
+        }
+      }
+      // Subtle stucco trowel horizontal scratches
+      for (let i = 0; i < 10; i++) {
+        const sx = Math.floor(rand() * (w - 4));
+        const sy = Math.floor(rand() * h);
+        px(ctx, sx, sy, palette[2], 3, 1);
+      }
+    });
+  }
+
+  _createRoofTile() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      px(ctx, 0, 0, '#8d361d', w, h);
+      for (let row = 0; row < 4; row++) {
+        const ry = row * 4;
+        for (let col = 0; col < 4; col++) {
+          const cx = col * 4 + (row % 2) * 2;
+          for (let dx = 0; dx < 4; dx++) {
+            const x = (cx + dx) % w;
+            px(ctx, x, ry, '#e07a47');
+            px(ctx, x, ry + 1, dx === 1 || dx === 2 ? '#d46338' : '#ba4e28');
+            px(ctx, x, ry + 2, dx === 0 ? '#9c3b1e' : '#c7572f');
+            px(ctx, x, ry + 3, '#742815');
+          }
+        }
+      }
+    });
+  }
+
+  _createWoodPlank() {
+    const rand = mulberry32(33);
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      const tones = ['#9a653d', '#8c5934', '#a87248', '#7d4c2a'];
+      for (let p = 0; p < 4; p++) {
+        const py = p * 8;
+        const base = tones[p % tones.length];
+        px(ctx, 0, py, base, w, 7);
+        px(ctx, 0, py, '#b88356', w, 1);
+        px(ctx, 0, py + 7, '#4f2f1a', w, 1);
+        for (let i = 0; i < 16; i++) {
+          const gx = Math.floor(rand() * (w - 5));
+          const gy = py + 1 + Math.floor(rand() * 5);
+          px(ctx, gx, gy, rand() > 0.5 ? '#7a4a2a' : '#ad784d', 4, 1);
+        }
+        // Nail pixels at plank ends
+        px(ctx, 2, py + 3, '#3c2d25');
+        px(ctx, w - 3, py + 3, '#3c2d25');
+      }
+    });
+  }
+
+  _createCrateSide() {
+    const rand = mulberry32(44);
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      // Inner recessed slats
+      px(ctx, 0, 0, '#7e4e2d', w, h);
+      for (let y = 4; y < h - 4; y += 6) {
+        px(ctx, 4, y, '#8f5d38', w - 8, 5);
+        px(ctx, 4, y, '#a47047', w - 8, 1);
+        px(ctx, 4, y + 5, '#52301a', w - 8, 1);
+      }
+
+      // Diagonal brace slat
+      for (let i = 0; i < 24; i++) {
+        const x = 4 + i;
+        const y = 26 - i;
+        px(ctx, x, y, '#b57f50', 3, 2);
+        px(ctx, x, y + 2, '#693d20', 3, 1);
+      }
+
+      // Thick outer wooden frame border
+      px(ctx, 0, 0, '#a87243', w, 4);
+      px(ctx, 0, h - 4, '#8a5931', w, 4);
+      px(ctx, 0, 0, '#9e683b', 4, h);
+      px(ctx, w - 4, 0, '#7d4d29', 4, h);
+
+      // Crisp inner shadow & outer bevel
+      px(ctx, 0, 0, '#c69362', w, 1);
+      px(ctx, 0, h - 1, '#4f2f19', w, 1);
+      px(ctx, 4, 4, '#4d2c17', w - 8, 1);
+
+      // Corner nails + pixel dust
+      for (const [nx, ny] of [
+        [2, 2],
+        [29, 2],
+        [2, 29],
+        [29, 29],
+      ]) {
+        px(ctx, nx, ny, '#2e2624');
+      }
+      for (let i = 0; i < 12; i++) {
+        px(ctx, 5 + Math.floor(rand() * 22), 5 + Math.floor(rand() * 22), '#693d22');
+      }
+    });
+  }
+
+  _createCartWheel() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        const cx = 15.5;
+        const cy = 15.5;
+
+        // Iron tire + wooden rim
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const dx = x - cx;
+            const dy = y - cy;
+            const d = Math.hypot(dx, dy);
+            if (d <= 15.2 && d >= 13.6) px(ctx, x, y, '#383436');
+            else if (d < 13.6 && d >= 10.8) px(ctx, x, y, d > 12.2 ? '#a56e40' : '#7c4c29');
+            else if (d < 3.6) px(ctx, x, y, d < 1.8 ? '#4a4547' : '#8d5a34');
+          }
+        }
+
+        // 8 crisp pixel spokes
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4;
+          for (let r = 3; r <= 11; r += 0.5) {
+            const sx = Math.round(cx + Math.cos(ang) * r);
+            const sy = Math.round(cy + Math.sin(ang) * r);
+            px(ctx, sx, sy, i % 2 === 0 ? '#9c663b' : '#85532c', 2, 2);
+          }
+        }
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  _createAwningStripe() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const isRed = Math.floor(x / 4) % 2 === 0;
+          const dither = bayer2(x, y) === 0;
+          if (isRed) {
+            px(ctx, x, y, dither ? '#ea3d42' : '#d62831');
+          } else {
+            px(ctx, x, y, dither ? '#ffffff' : '#f4ebdc');
+          }
+        }
+      }
+      // Subtle gold accent edge trim near bottom
+      px(ctx, 0, h - 2, '#f3bd41', w, 1);
+      px(ctx, 0, h - 1, '#9c161d', w, 1);
+    });
+  }
+
+  _createArchedDoor() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#51311e', w, h);
+        // Vertical door planks
+        for (let x = 2; x < w - 2; x += 5) {
+          px(ctx, x, 2, '#693f26', 4, h - 2);
+          px(ctx, x, 2, '#7d4d2f', 1, h - 2);
+          px(ctx, x + 4, 2, '#3a2113', 1, h - 2);
+        }
+        // Horizontal iron strap hinges
+        for (const hy of [10, 22]) {
+          px(ctx, 3, hy, '#2e292b', w - 6, 2);
+          for (let sx = 5; sx < w - 4; sx += 6) px(ctx, sx, hy, '#5e5659');
+        }
+        // Brass ring handle
+        px(ctx, 21, 16, '#f4c043', 3, 3);
+        px(ctx, 22, 17, '#3a2113');
+        // Dark outer frame
+        px(ctx, 0, 0, '#2c190f', 2, h);
+        px(ctx, w - 2, 0, '#2c190f', 2, h);
+        px(ctx, 0, 0, '#2c190f', w, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  _createShutteredWindow(shutterMain, shutterDark) {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        // Warm outer stone frame
+        px(ctx, 0, 0, '#e8dbc6', w, h);
+        // Left & right shutters
+        for (const sx of [1, 24]) {
+          px(ctx, sx, 2, shutterMain, 7, 26);
+          for (let ly = 4; ly < 27; ly += 3) {
+            px(ctx, sx + 1, ly, shutterDark, 5, 1);
+          }
+          px(ctx, sx, 2, '#fff0dc', 7, 1);
+        }
+        // Dark recessed interior glass with subtle diagonal sky glare
+        px(ctx, 8, 2, '#24303e', 16, 26);
+        px(ctx, 9, 4, '#3d5870', 4, 3);
+        px(ctx, 10, 7, '#3d5870', 3, 2);
+        px(ctx, 18, 16, '#33485c', 4, 3);
+        // Mullion crossbars
+        px(ctx, 15, 2, '#f4ead8', 2, 26);
+        px(ctx, 8, 14, '#f4ead8', 16, 2);
+        // Stone sill
+        px(ctx, 0, 28, '#f5ebd8', w, 2);
+        px(ctx, 0, 30, '#ab987d', w, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  _createIronBars() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      px(ctx, 0, 0, '#2a272c', w, 2);
+      px(ctx, 0, 14, '#2a272c', w, 2);
+      px(ctx, 0, 7, '#3c383f', w, 1);
+      for (const bx of [1, 5, 9, 13]) {
+        px(ctx, bx, 0, '#201e23', 2, h);
+        // Decorative diamond curl center
+        px(ctx, bx + 2, 6, '#353138', 1, 3);
+      }
+    });
+  }
+
+  _createStoneFountain() {
+    const rand = mulberry32(55);
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, '#998b78', w, h);
+      const colors = ['#dcd2c1', '#d2c6b3', '#e5dccb'];
+      for (let row = 0; row < 4; row++) {
+        const offset = (row % 2) * 8;
+        for (let col = -1; col <= 2; col++) {
+          const sx = col * 16 + offset;
+          const sy = row * 8;
+          px(ctx, sx + 1, sy + 1, colors[(row + col + 4) % 3], 15, 7);
+          px(ctx, sx + 1, sy + 1, '#f2ebdc', 15, 1);
+          for (let i = 0; i < 4; i++) {
+            px(ctx, sx + 1 + Math.floor(rand() * 14), sy + 2 + Math.floor(rand() * 5), '#bcae99');
+          }
+        }
+      }
+    });
+  }
+
+  _createWater() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          px(ctx, x, y, bayer2(x, y) === 0 ? '#57c9e8' : '#3baad6');
+        }
+      }
+      px(ctx, 2, 3, '#b8f0ff', 4, 1);
+      px(ctx, 9, 8, '#b8f0ff', 5, 1);
+      px(ctx, 4, 12, '#8ce2fa', 3, 1);
+    });
+  }
+
+  _createTomatoSkin() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          px(ctx, x, y, bayer2(x, y) === 0 ? '#ea3338' : '#cc1f26');
+        }
+      }
+      // Glossy pixel highlight
+      px(ctx, 4, 3, '#ff8e78', 3, 2);
+      px(ctx, 5, 2, '#ffc3b3', 1, 1);
+      px(ctx, 11, 12, '#99131a', 3, 2);
+    });
+  }
+
+  _createMarble() {
+    const rand = mulberry32(77);
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, '#faf5ea', w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (rand() < 0.14) px(ctx, x, y, '#ede3d1');
+        }
+      }
+      // Subtle diagonal marble veins
+      for (let i = 0; i < 20; i++) {
+        px(ctx, (i * 2) % w, (i + Math.floor(Math.sin(i * 0.5) * 2) + 32) % h, '#dfd1b8');
+      }
+      px(ctx, 0, 15, '#c9b898', w, 1);
+      px(ctx, 15, 0, '#c9b898', 1, h);
+    });
+  }
+
+  _createGold() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const b = bayer2(x, y);
+          px(ctx, x, y, b === 0 ? '#ffe680' : b === 1 ? '#f5c036' : '#d6971c');
+        }
+      }
+    });
+  }
+
+  _createGlowMarker() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      px(ctx, 0, 0, '#f5b82e', w, h);
+      for (let x = 0; x < w; x++) {
+        if (Math.floor(x / 4) % 2 === 0) {
+          px(ctx, x, 2, '#fff8c9', 1, h - 4);
+        }
+      }
+      px(ctx, 0, 0, '#fff3b0', w, 2);
+      px(ctx, 0, h - 2, '#fff3b0', w, 2);
+    });
+  }
+
+  _createFlagCloth(main, shade) {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          px(ctx, x, y, bayer2(x, y) === 0 ? main : shade);
+        }
+      }
+    });
+  }
+
+  _createWelcomeBanner() {
+    return makePixelTexture(
+      64,
+      16,
+      (ctx, w, h) => {
+        // Deep crimson festival banner cloth with golden trim
+        px(ctx, 0, 0, '#c81c24', w, h);
+        for (let y = 2; y < h - 2; y++) {
+          for (let x = 0; x < w; x++) {
+            if (bayer2(x, y) === 0) px(ctx, x, y, '#da2931');
+          }
+        }
+        px(ctx, 0, 0, '#f7c844', w, 2);
+        px(ctx, 0, h - 2, '#f7c844', w, 2);
+        px(ctx, 0, 2, '#f7c844', 2, h - 4);
+        px(ctx, w - 2, 2, '#f7c844', 2, h - 4);
+
+        // Centered crisp pixel text: "LA TOMATINA"
+        const text = 'LA TOMATINA';
+        let totalW = 0;
+        for (let i = 0; i < text.length; i++) {
+          totalW += BITMAP_FONT[text[i]][0].length + (i < text.length - 1 ? 1 : 0);
+        }
+        let cursorX = Math.floor((w - totalW) / 2);
+        const startY = 5;
+
+        for (const ch of text) {
+          const glyph = BITMAP_FONT[ch];
+          for (let gy = 0; gy < glyph.length; gy++) {
+            for (let gx = 0; gx < glyph[gy].length; gx++) {
+              if (glyph[gy][gx] === '1') {
+                px(ctx, cursorX + gx, startY + gy + 1, '#5e0c11'); // drop shadow
+                px(ctx, cursorX + gx, startY + gy, '#fff7e0');
+              }
+            }
+          }
+          cursorX += glyph[0].length + 1;
+        }
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  _createSkyGradient() {
+    const stops = [
+      { t: 0.0, c: '#1f6fd1' },
+      { t: 0.25, c: '#3d98f0' },
+      { t: 0.42, c: '#6ec4ff' },
+      { t: 0.50, c: '#bfe2ff' },
+      { t: 0.55, c: '#ffe4ba' },
+      { t: 0.62, c: '#ffc58f' },
+      { t: 1.0, c: '#f2a472' },
+    ];
+
+    function hexToRgb(h) {
+      return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    }
+
+    return makePixelTexture(
+      16,
+      128,
+      (ctx, w, h) => {
+        for (let y = 0; y < h; y++) {
+          const t = y / (h - 1);
+          let a = stops[0];
+          let b = stops[stops.length - 1];
+          for (let i = 0; i < stops.length - 1; i++) {
+            if (t >= stops[i].t && t <= stops[i + 1].t) {
+              a = stops[i];
+              b = stops[i + 1];
+              break;
+            }
+          }
+          const local = (t - a.t) / Math.max(0.0001, b.t - a.t);
+          const ca = hexToRgb(a.c);
+          const cb = hexToRgb(b.c);
+          // Stepped quantized blending with Bayer dither for authentic retro sky bands
+          const band = Math.floor(local * 4) / 4;
+          const nextBand = Math.min(1, band + 0.25);
+          const mix = (local - band) * 4;
+          for (let x = 0; x < w; x++) {
+            const useNext = mix * 4 > bayer2(x, y);
+            const k = useNext ? nextBand : band;
+            const r = Math.round(ca[0] + (cb[0] - ca[0]) * k);
+            const g = Math.round(ca[1] + (cb[1] - ca[1]) * k);
+            const bl = Math.round(ca[2] + (cb[2] - ca[2]) * k);
+            px(ctx, x, y, `rgb(${r},${g},${bl})`);
+          }
+        }
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  dispose() {
+    for (const tex of this._all) {
+      tex.dispose();
+    }
+    this._all.length = 0;
+  }
+}
