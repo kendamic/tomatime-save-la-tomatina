@@ -11,6 +11,7 @@ import { MayorBoss } from './entities/MayorBoss.js';
 import { TurfSystem } from './systems/TurfSystem.js';
 import { ProjectileSystem } from './systems/ProjectileSystem.js';
 import { HUDManager } from './ui/HUDManager.js';
+import { IntroCutscene } from './ui/IntroCutscene.js';
 
 /** Generates 26 tactical street thugs spaced cleanly in squads down the 750-unit street. */
 function buildThugSpawns() {
@@ -82,6 +83,11 @@ class Game {
       1
     );
     this.hud = new HUDManager();
+    this.cutscene = new IntroCutscene(
+      this.sceneManager.renderer,
+      this.sceneManager.getTextures(),
+      this.sound
+    );
     this.loop = new GameLoop();
 
     this.thugs = buildThugSpawns().map(
@@ -99,21 +105,39 @@ class Game {
     this.hud.setLocked(false, false);
 
     this.loop.setUpdateHandler(({ delta, rawDelta, elapsed }) => this._update(delta, rawDelta, elapsed));
-    this.loop.setRenderHandler(() => this.sceneManager.render());
+    this.loop.setRenderHandler(() => {
+      // During the 3D Intro Cutscene, IntroCutscene owns the WebGLRenderer dual-pass render!
+      if (this.state === 'CUTSCENE') return;
+      this.sceneManager.render();
+    });
     this.loop.start();
   }
 
   _bindEvents() {
     this.hud.onEnterClick(() => {
       this.sound.unlock();
+      if (!this.hasEntered) {
+        // Hide Title Screen and launch the emotional 16-bit Stardew Valley intro cutscene!
+        this.state = 'CUTSCENE';
+        if (this.hud.overlay) this.hud.overlay.classList.add('is-hidden');
+        this.sound.startCutsceneMusic();
+        this.cutscene.start(() => {
+          // Runs synchronously inside the user's final click / keydown gesture for Pointer Lock safety!
+          this.hasEntered = true;
+          this.sound.stopCutsceneMusic();
+          this.sound.startMusic();
+          this.sound.setPaused(false);
+          this.player.reset();
+          this.turf.reset();
+          this.projectiles.reset();
+          this.state = GAME_STATE.PLAYING;
+          this.hud.setLocked(true, true);
+          this.input.lock();
+        });
+        return;
+      }
       this.sound.startMusic();
       this.sound.setPaused(false);
-      // Drop straight into Stage 1 cleanly from the live title glide
-      if (!this.hasEntered) {
-        this.player.reset();
-        this.turf.reset();
-        this.projectiles.reset();
-      }
       this.input.lock();
     });
 
@@ -151,7 +175,7 @@ class Game {
     });
 
     this.input.onUnlock(() => {
-      if (this.state === GAME_STATE.VICTORY || this.state === GAME_STATE.DEFEAT) return;
+      if (this.state === 'CUTSCENE' || this.state === GAME_STATE.VICTORY || this.state === GAME_STATE.DEFEAT) return;
       this.state = this.hasEntered ? GAME_STATE.PAUSED : GAME_STATE.MENU;
       this.inSlowMo = false;
       this.loop.setTimeScale(1.0);
@@ -419,11 +443,17 @@ class Game {
       this.hud.setMuted(muted);
     }
 
-    // Allow R quick clean restart on end screens
-    if (this.input.consumeRespawn() && (this.state === GAME_STATE.VICTORY || this.state === GAME_STATE.DEFEAT || this.player.isDead)) {
+    // Allow R quick clean restart on end screens (skips cutscene!)
+    if (this.state !== 'CUTSCENE' && this.input.consumeRespawn() && (this.state === GAME_STATE.VICTORY || this.state === GAME_STATE.DEFEAT || this.player.isDead)) {
       this.sound.unlock();
       this.sound.startMusic();
       this._startStage(1);
+      return;
+    }
+
+    // Drive 16-bit Stardew Valley intro cutscene while active (freeze gameplay behind it)
+    if (this.state === 'CUTSCENE') {
+      this.cutscene.update(rawDelta);
       return;
     }
 
@@ -650,6 +680,7 @@ class Game {
 
   dispose() {
     this.loop.stop();
+    this.cutscene.dispose();
     this.sound.dispose();
     this.hud.dispose();
     this.input.dispose();

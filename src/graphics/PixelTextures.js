@@ -137,6 +137,16 @@ export class PixelTextures {
     this.mayorSash = this._track(this._createMayorSash());
     this.mayorMegaphone = this._track(this._createMayorMegaphone());
     this.mayorSplatDecal = this._track(this._createMayorSplatDecal());
+
+    // 3D Intro Cutscene cozy Spanish bedroom diorama & character textures
+    this.bedroomFloor = this._track(this._createBedroomFloor());
+    this.bedroomQuilt = this._track(this._createBedroomQuilt());
+    this.bedroomRug = this._track(this._createBedroomRug());
+    this.bedroomPoster = this._track(this._createBedroomPoster());
+    this.abueloFace = this._track(this._createAbueloFace());
+    this.abueloShirt = this._track(this._createCivShirt()); // reused warm cream shirt Base
+    this.playerFace = this._track(this._createPlayerFace());
+    this.playerHair = this._track(this._createPlayerHair());
   }
 
   _track(tex) {
@@ -1175,6 +1185,157 @@ export class PixelTextures {
       },
       { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
     );
+  }
+
+  /** Warm 32x32 honey-oak plank floorboards for the 3D bedroom cutscene. */
+  _createBedroomFloor() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      for (let row = 0; row < 4; row++) {
+        const y = row * 8;
+        const base = row % 2 === 0 ? '#9c6038' : '#8d542e';
+        px(ctx, 0, y, base, w, 7);
+        px(ctx, 0, y, '#b87a4c', w, 1);
+        px(ctx, 0, y + 7, '#5c3218', w, 1);
+        const off = (row % 2) * 16;
+        px(ctx, off, y, '#5c3218', 1, 8);
+        px(ctx, (off + 2) % w, y + 2, '#472510');
+        px(ctx, (off + 14) % w, y + 5, '#784524', 5, 1);
+      }
+    });
+  }
+
+  /** Cozy 32x32 red-ochre & cream patchwork pixel quilt. */
+  _createBedroomQuilt() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      const cols = ['#c85234', '#f4e0be', '#e08d42', '#b8322e'];
+      for (let qy = 0; qy < 4; qy++) {
+        for (let qx = 0; qx < 4; qx++) {
+          const x = qx * 8;
+          const y = qy * 8;
+          const col = cols[(qx + qy * 2) % cols.length];
+          px(ctx, x, y, col, 8, 8);
+          px(ctx, x, y, '#fff3dc', 7, 1);
+          px(ctx, x, y + 7, '#6e281a', 8, 1);
+          px(ctx, x + 7, y, '#6e281a', 1, 8);
+          px(ctx, x + 3, y + 3, '#ffd27d', 2, 2);
+        }
+      }
+    });
+  }
+
+  /** Woven 32x32 Spanish crimson-and-gold pixel rug. */
+  _createBedroomRug() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#7d161d', w, h);
+        px(ctx, 2, 2, '#c8262e', w - 4, h - 4);
+        px(ctx, 5, 5, '#f2c144', w - 10, h - 10);
+        px(ctx, 8, 8, '#a61c24', w - 16, h - 16);
+        px(ctx, 13, 13, '#ffe394', 6, 6);
+        px(ctx, 15, 15, '#c8262e', 2, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Vintage 32x48 pixel-art La Tomatina festival wall poster. */
+  _createBedroomPoster() {
+    return makePixelTexture(
+      32,
+      48,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#522610', w, h);
+        px(ctx, 2, 2, '#fae8c8', w - 4, h - 4);
+        px(ctx, 4, 4, '#6ec4ff', w - 8, 22);
+        px(ctx, 4, 22, '#e0a94c', w - 8, 10);
+        // Big crimson festival tomato emblem
+        px(ctx, 9, 14, '#d8272e', 14, 14);
+        px(ctx, 11, 12, '#d8272e', 10, 18);
+        px(ctx, 11, 15, '#ff9482', 4, 3);
+        px(ctx, 14, 9, '#3ba62e', 4, 4);
+        // Tiny pixel lettering bars
+        px(ctx, 6, 36, '#522610', 20, 3);
+        px(ctx, 8, 41, '#d8272e', 16, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Expressive 32x32 Abuelo weathered face with crisp forehead bandage & kind/determined brows. */
+  _createAbueloFace() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#dca176', w, h);
+        px(ctx, 0, 0, '#9e623d', 2, h);
+        px(ctx, w - 2, 0, '#9e623d', 2, h);
+        px(ctx, 0, h - 2, '#9e623d', w, 2);
+        // Crisp white forehead bandage w/ subtle red bruise edge
+        px(ctx, 0, 0, '#e5ebf2', w, 8);
+        px(ctx, 0, 2, '#ffffff', w, 5);
+        px(ctx, 0, 7, '#b4bfcc', w, 1);
+        px(ctx, 22, 3, '#d9383c', 5, 3);
+        // Warm crinkled brows
+        px(ctx, 5, 11, '#cbd5e1', 8, 2);
+        px(ctx, 19, 11, '#cbd5e1', 8, 2);
+        // Expressive eyes
+        px(ctx, 6, 14, '#ffffff', 6, 4);
+        px(ctx, 8, 15, '#2b190f', 3, 3);
+        px(ctx, 20, 14, '#ffffff', 6, 4);
+        px(ctx, 21, 15, '#2b190f', 3, 3);
+        // Rosy warm cheeks & nose shadow
+        px(ctx, 3, 19, '#e8967c', 4, 3);
+        px(ctx, 25, 19, '#e8967c', 4, 3);
+        px(ctx, 15, 18, '#b5744a', 2, 3);
+        // Soft smile below mustache area
+        px(ctx, 11, 25, '#6b3b24', 10, 2);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Expressive 32x32 Player front face matching Megabonk 3D characters. */
+  _createPlayerFace() {
+    return makePixelTexture(
+      32,
+      32,
+      (ctx, w, h) => {
+        px(ctx, 0, 0, '#e8a87c', w, h);
+        px(ctx, 0, 0, '#a66842', 2, h);
+        px(ctx, w - 2, 0, '#a66842', 2, h);
+        px(ctx, 0, h - 2, '#a66842', w, 2);
+        // Expressive dark brows
+        px(ctx, 5, 10, '#3a2418', 8, 2);
+        px(ctx, 19, 10, '#3a2418', 8, 2);
+        // Bright determined eyes w/ specular glint
+        px(ctx, 6, 13, '#ffffff', 6, 5);
+        px(ctx, 8, 14, '#1e1612', 3, 4);
+        px(ctx, 9, 14, '#ffffff', 1, 1);
+        px(ctx, 20, 13, '#ffffff', 6, 5);
+        px(ctx, 21, 14, '#1e1612', 3, 4);
+        px(ctx, 22, 14, '#ffffff', 1, 1);
+        // Nose & warm mouth
+        px(ctx, 15, 19, '#c07f54', 2, 2);
+        px(ctx, 11, 24, '#6b3b24', 10, 2);
+        px(ctx, 12, 24, '#f8efe4', 8, 1);
+      },
+      { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping }
+    );
+  }
+
+  /** Tousled 32x32 dark-brown pixel hair for the 3D Player. */
+  _createPlayerHair() {
+    return makePixelTexture(32, 32, (ctx, w, h) => {
+      px(ctx, 0, 0, '#3a2418', w, h);
+      for (let x = 0; x < w; x += 6) {
+        px(ctx, x, 0, '#523424', 3, h);
+        px(ctx, (x + 2) % w, 4, '#291810', 2, 12);
+      }
+      px(ctx, 0, 0, '#24140c', w, 2);
+    });
   }
 
   dispose() {

@@ -89,6 +89,10 @@ export class SoundManager {
     this._schedulerId = null;
     this._stepIndex = 0;
     this._nextNoteTime = 0;
+    this._cutsceneMusicRunning = false;
+    this._cutsceneTimerId = null;
+    this._cutsceneStep = 0;
+    this._lastBlipAt = 0;
     this._lastSlideSoundAt = 0;
     this._lastAmbientSplatAt = 0;
 
@@ -376,6 +380,7 @@ export class SoundManager {
 
   startMusic() {
     this.unlock();
+    this.stopCutsceneMusic(); // Strictly prevent overlapping music-box + chiptune BGM!
     if (!this.ctx || this._musicRunning) return;
     this._musicRunning = true;
     this._stepIndex = 0;
@@ -385,11 +390,120 @@ export class SoundManager {
 
   stopMusic() {
     this._musicRunning = false;
+    this.stopCutsceneMusic();
     this._cancelDioNodes();
     this._cancelDioAmbience();
     if (this._schedulerId !== null) {
       clearTimeout(this._schedulerId);
       this._schedulerId = null;
+    }
+  }
+
+  // ---- STARDEW-STYLE CUTSCENE MUSIC-BOX & DIALOGUE SFX ----
+
+  startCutsceneMusic() {
+    this.unlock();
+    this.stopMusic();
+    if (!this.ctx || this._cutsceneMusicRunning) return;
+    this._cutsceneMusicRunning = true;
+    this._cutsceneStep = 0;
+
+    // Tender A-minor plucked harp / music-box notes (~74 BPM)
+    const notes = [
+      HZ.A4, HZ.E5, HZ.C5, HZ.E5, HZ.B4, HZ.E5, HZ.C5, HZ.B4,
+      HZ.A4, HZ.E4, HZ.C5, HZ.A4, HZ.G4, HZ.D5, HZ.B4, HZ.G4,
+      HZ.F4, HZ.C5, HZ.A4, HZ.C5, HZ.E4, HZ.B4, HZ.Gs4, HZ.E4,
+      HZ.A4, HZ.C5, HZ.E5, 0, HZ.A4, 0, 0, 0,
+    ];
+    const stepMs = 405; // ~74 BPM gentle 8th-note lullaby
+
+    const tick = () => {
+      if (!this._cutsceneMusicRunning || !this.ctx) return;
+      if (!this.muted && !this.paused) {
+        const freq = notes[this._cutsceneStep % notes.length];
+        if (freq > 0) {
+          const t = this.ctx.currentTime + 0.01;
+          // Warm music-box bell: pure sine + gentle octave triangle ping
+          this._toneAt(freq, 'sine', t, 0.95, 0.14, this.sfxGain);
+          this._toneAt(freq * 2, 'triangle', t, 0.42, 0.045, this.sfxGain);
+        }
+        // Soft low harp root every 4 notes
+        if (this._cutsceneStep % 4 === 0 && freq > 0) {
+          const t = this.ctx.currentTime + 0.01;
+          this._toneAt(freq * 0.25, 'triangle', t, 1.35, 0.09, this.sfxGain);
+        }
+      }
+      this._cutsceneStep++;
+      this._cutsceneTimerId = setTimeout(tick, stepMs);
+    };
+    tick();
+  }
+
+  stopCutsceneMusic() {
+    this._cutsceneMusicRunning = false;
+    if (this._cutsceneTimerId !== null) {
+      clearTimeout(this._cutsceneTimerId);
+      this._cutsceneTimerId = null;
+    }
+  }
+
+  playDialogueBlip(speaker = 'YOU') {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (now - this._lastBlipAt < 0.045) return;
+    this._lastBlipAt = now;
+    const isAbuelo = speaker === 'ABUELO';
+    const base = isAbuelo ? 210 : 330;
+    const jitter = (Math.random() - 0.5) * (isAbuelo ? 28 : 40);
+    this._toneAt(base + jitter, 'triangle', now, 0.045, isAbuelo ? 0.1 : 0.085, this.sfxGain);
+  }
+
+  playWindowRumble() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Muffled low shutter rumble
+    this._noiseAt(t, 0.72, 220, 'lowpass', 0.28, this.sfxGain, 2.0);
+    this._sweepTone(76, 48, 'sine', 0.65, 0.22);
+    // Soft distant siren hum
+    this._sweepTone(420, 560, 'sine', 0.55, 0.055, 0.12);
+    this._sweepTone(560, 410, 'sine', 0.55, 0.045, 0.68);
+  }
+
+  playBandanaChime() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Warm ascending 3-note cozy RPG heirloom chime
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      const start = t + i * 0.11;
+      this._toneAt(f, 'triangle', start, 0.68, 0.16, this.sfxGain);
+      this._toneAt(f * 2, 'sine', start, 0.35, 0.055, this.sfxGain);
+    });
+  }
+
+  playDistantBusHorn() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Punchy muffled brass-synth bus horn blast (minor-third double honk!)
+    for (const startOff of [0, 0.28]) {
+      const s = t + startOff;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 680;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, s);
+      g.gain.linearRampToValueAtTime(0.24, s + 0.03);
+      g.gain.setValueAtTime(0.22, s + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.26);
+      filt.connect(g);
+      g.connect(this.sfxGain);
+      for (const f of [196.0, 233.08]) {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f, s);
+        osc.connect(filt);
+        osc.start(s);
+        osc.stop(s + 0.28);
+      }
     }
   }
 
