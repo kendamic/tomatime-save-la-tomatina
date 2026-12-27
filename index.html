@@ -182,11 +182,264 @@
       #crosshair.is-visible {
         opacity: 1;
       }
+
+      /* Minimal retro gameplay HUD (strictly bottom-left SHIFT bar + grab prompt) */
+      #game-hud {
+        position: fixed;
+        inset: 0;
+        z-index: 12;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: flex-start;
+        padding: 1.2rem 1.4rem;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+      }
+
+      #game-hud.is-visible {
+        opacity: 1;
+      }
+
+      @keyframes redPulseBloom {
+        0%,
+        100% {
+          box-shadow: 4px 4px 0 #1e1b1d, 0 0 14px rgba(255, 42, 42, 0.72), 0 0 26px rgba(255, 107, 74, 0.38);
+        }
+        50% {
+          box-shadow: 4px 4px 0 #1e1b1d, 0 0 22px rgba(255, 42, 42, 0.96), 0 0 36px rgba(255, 107, 74, 0.62);
+        }
+      }
+
+      @keyframes barSweep {
+        0% {
+          transform: translateX(-140%) skewX(-24deg);
+        }
+        100% {
+          transform: translateX(320%) skewX(-24deg);
+        }
+      }
+
+      @keyframes speedLinePulse {
+        0%,
+        100% {
+          opacity: 0.36;
+          transform: scaleX(1);
+        }
+        50% {
+          opacity: 0.62;
+          transform: scaleX(1.06);
+        }
+      }
+
+      #hud-dash-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 0.34rem;
+        padding: 0.56rem 0.86rem;
+        border: 2px solid #1e1b1d;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 4px 4px 0 #1e1b1d;
+        color: #1e1b1d;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        transform: scale(1);
+        transform-origin: left bottom;
+        transition:
+          transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+          border-color 0.16s ease,
+          box-shadow 0.18s ease,
+          background-color 0.16s ease,
+          color 0.16s ease;
+      }
+
+      #hud-dash-panel.is-red-boost {
+        transform: scale(1.06);
+        border-color: #ff2a2a;
+        background: rgba(255, 236, 232, 0.97);
+        color: #b31919;
+        animation: redPulseBloom 1.15s ease-in-out infinite;
+      }
+
+      .ghud-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 158px;
+      }
+
+      .ghud-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.28rem;
+        font-size: 0.72rem;
+      }
+
+      .ghud-bolt {
+        display: inline-block;
+        font-size: 0.82rem;
+        opacity: 0.28;
+        color: #ff2a2a;
+        transform: scale(0.9);
+        transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.14s ease;
+      }
+
+      #hud-dash-panel.is-red-boost .ghud-bolt {
+        opacity: 1;
+        transform: scale(1.18);
+        text-shadow: 0 0 8px rgba(255, 42, 42, 0.95);
+      }
+
+      .ghud-value {
+        font-size: 0.78rem;
+      }
+
+      .ghud-bar {
+        position: relative;
+        width: 158px;
+        height: 11px;
+        border: 2px solid #1e1b1d;
+        background: #e5dfd6;
+        overflow: hidden;
+        transition: border-color 0.16s ease;
+      }
+
+      .ghud-bar-fill {
+        position: relative;
+        height: 100%;
+        width: 100%;
+        background: #2b272a;
+        transition: background 0.16s ease;
+      }
+
+      #hud-dash-panel.is-red-boost .ghud-bar {
+        border-color: #ff2a2a;
+      }
+
+      #hud-dash-panel.is-red-boost .ghud-bar-fill {
+        background: linear-gradient(90deg, #ff2a2a 0%, #ff6b4a 100%);
+      }
+
+      /* Glossy animated diagonal light-sweep gliding across the ignited Shift bar */
+      .ghud-bar-sweep {
+        position: absolute;
+        inset: 0;
+        width: 38%;
+        background: linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0) 0%,
+          rgba(255, 255, 255, 0.65) 50%,
+          rgba(255, 255, 255, 0) 100%
+        );
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #hud-dash-panel.is-red-boost .ghud-bar-sweep {
+        opacity: 1;
+        animation: barSweep 1.15s ease-in-out infinite;
+      }
+
+      /* Subtle outer screen-edge red speed aura (never obscures center aim) */
+      #speed-aura {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(255, 42, 42, 0) 60%,
+          rgba(255, 42, 42, 0.12) 84%,
+          rgba(255, 42, 42, 0.34) 100%
+        );
+        transition: opacity 0.2s ease;
+      }
+
+      #speed-aura.is-active {
+        opacity: 1;
+      }
+
+      .aura-lines {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 11vw;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          180deg,
+          rgba(255, 110, 74, 0) 0px,
+          rgba(255, 110, 74, 0) 28px,
+          rgba(255, 107, 74, 0.24) 30px,
+          rgba(255, 42, 42, 0) 34px
+        );
+      }
+
+      .aura-lines.is-left {
+        left: 0;
+        mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.9), transparent);
+        -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.9), transparent);
+        transform-origin: left center;
+        animation: speedLinePulse 0.45s ease-in-out infinite;
+      }
+
+      .aura-lines.is-right {
+        right: 0;
+        mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent);
+        -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent);
+        transform-origin: right center;
+        animation: speedLinePulse 0.45s ease-in-out infinite reverse;
+      }
+
+      /* Tiny contextual crosshair prompt (shown only near pickable cart tomato) */
+      #hud-grab-prompt {
+        position: fixed;
+        top: calc(50% + 22px);
+        left: 50%;
+        z-index: 12;
+        transform: translateX(-50%);
+        padding: 0.28rem 0.65rem;
+        border: 1.5px solid #1e1b1d;
+        background: rgba(255, 250, 236, 0.92);
+        box-shadow: 3px 3px 0 #1e1b1d;
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #1e1b1d;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.12s ease;
+      }
+
+      #hud-grab-prompt.is-visible {
+        opacity: 1;
+      }
     </style>
   </head>
   <body>
     <div id="game-container" aria-label="TOMATIME 3D Viewport"></div>
+    <div id="speed-aura" aria-hidden="true">
+      <div class="aura-lines is-left"></div>
+      <div class="aura-lines is-right"></div>
+    </div>
     <div id="crosshair" aria-hidden="true"></div>
+    <div id="hud-grab-prompt" aria-hidden="true">Click to Grab Tomato</div>
+    <div id="game-hud" aria-hidden="true">
+      <div id="hud-dash-panel">
+        <div class="ghud-row">
+          <span class="ghud-label">Shift <span class="ghud-bolt" aria-hidden="true">⚡</span></span>
+          <span id="hud-dash-text" class="ghud-value">Ready</span>
+        </div>
+        <div class="ghud-bar">
+          <div id="hud-dash-fill" class="ghud-bar-fill"></div>
+          <div class="ghud-bar-sweep" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
     <div id="hud-overlay" role="dialog" aria-modal="true" aria-label="Enter Plaza">
       <div class="hud-footer">
         <div class="hud-brand">
@@ -197,7 +450,8 @@
         <div class="hud-controls" aria-label="Controls">
           <span><kbd class="hud-key">WASD</kbd>Move</span>
           <span><kbd class="hud-key">SPACE</kbd>Jump</span>
-          <span><kbd class="hud-key">MOUSE</kbd>Look</span>
+          <span><kbd class="hud-key">SHIFT</kbd>Slide</span>
+          <span><kbd class="hud-key">Left-Click</kbd>Grab / Throw</span>
         </div>
         <p id="hud-error" class="hud-error" role="alert"></p>
       </div>

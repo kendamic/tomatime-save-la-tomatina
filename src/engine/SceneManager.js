@@ -24,6 +24,8 @@ export class SceneManager {
 
     this.camera = new THREE.PerspectiveCamera(PLAYER.FOV, width / height, PLAYER.NEAR, PLAYER.FAR);
     this.camera.rotation.order = 'YXZ';
+    // Add camera to scene so first-person hand/held tomato attachments render cleanly
+    this.scene.add(this.camera);
 
     // Megabonk-style crisp low-res retro indie 3D renderer
     this.renderer = new THREE.WebGLRenderer({

@@ -103,6 +103,9 @@ export class PixelTextures {
     this.flagRed = this._track(this._createFlagCloth('#e32d35', '#b51822'));
     this.flagGold = this._track(this._createFlagCloth('#f9c83c', '#d99e1a'));
     this.flagWhite = this._track(this._createFlagCloth('#fbf6eb', '#ded3bf'));
+    this.handSkin = this._track(this._createHandSkin());
+    this.sleeveWhite = this._track(this._createLinenSleeve());
+    this.wristbandRed = this._track(this._createWristband());
   }
 
   _track(tex) {
@@ -487,13 +490,16 @@ export class PixelTextures {
     return makePixelTexture(16, 16, (ctx, w, h) => {
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-          px(ctx, x, y, bayer2(x, y) === 0 ? '#ea3338' : '#cc1f26');
+          const d = bayer2(x, y);
+          if (y < 3) px(ctx, x, y, d === 0 ? '#ff6454' : '#f03937');
+          else if (y > 11) px(ctx, x, y, d === 0 ? '#9c1219' : '#b81720');
+          else px(ctx, x, y, d === 0 ? '#f03436' : '#c91b22');
         }
       }
-      // Glossy pixel highlight
-      px(ctx, 4, 3, '#ff8e78', 3, 2);
-      px(ctx, 5, 2, '#ffc3b3', 1, 1);
-      px(ctx, 11, 12, '#99131a', 3, 2);
+      // Bold chunky specular pixel highlight & rich bottom shadow edge
+      px(ctx, 3, 2, '#ffb5a2', 4, 2);
+      px(ctx, 4, 1, '#ffe4db', 2, 1);
+      px(ctx, 1, 13, '#7d0d13', 14, 2);
     });
   }
 
@@ -546,6 +552,68 @@ export class PixelTextures {
           px(ctx, x, y, bayer2(x, y) === 0 ? main : shade);
         }
       }
+    });
+  }
+
+  /** Bold chunky 16x16 Megabonk pixel-art skin texture with higher-contrast edge dither. */
+  _createHandSkin() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          const edge = x === 0 || x === w - 1;
+          let col = '#e8a274';
+          if (y < 4) {
+            col = d === 0 ? '#ffdec2' : '#f7c59d';
+          } else if (y > 11) {
+            col = d === 0 ? '#ab653f' : '#c0754b';
+          } else if (edge) {
+            col = d === 0 ? '#bd734a' : '#d68b5f';
+          } else {
+            col = d === 0 ? '#f1b88e' : '#de9769';
+          }
+          px(ctx, x, y, col);
+        }
+      }
+      // Crisp sunlit pixel highlight bar & bold knuckle crease
+      px(ctx, 3, 2, '#ffead4', 5, 2);
+      px(ctx, 2, 7, '#b56c44', 5, 1);
+      px(ctx, 9, 10, '#a8603a', 4, 1);
+    });
+  }
+
+  /** Bold chunky 16x16 cream festival linen sleeve with crisp edge dither. */
+  _createLinenSleeve() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          if (y < 4) px(ctx, x, y, d === 0 ? '#fffaf0' : '#f2e6cf');
+          else if (y > 12) px(ctx, x, y, d === 0 ? '#bdae93' : '#cfbfa2');
+          else px(ctx, x, y, d === 0 ? '#efe3cb' : '#dfd0b4');
+        }
+      }
+      // Bold fold crease lines
+      px(ctx, 0, 5, '#c4b293', w, 1);
+      px(ctx, 0, 10, '#b5a283', w, 2);
+      px(ctx, 0, 15, '#9e8b6d', w, 1);
+    });
+  }
+
+  /** High-contrast 16x16 crimson & gold La Tomatina festival wristband. */
+  _createWristband() {
+    return makePixelTexture(16, 16, (ctx, w, h) => {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const d = bayer2(x, y);
+          px(ctx, x, y, d === 0 ? '#f03038' : '#c4161e');
+        }
+      }
+      px(ctx, 0, 0, '#780b10', w, 1);
+      px(ctx, 0, 1, '#ffd652', w, 2);
+      px(ctx, 0, 7, '#8f0f15', w, 2);
+      px(ctx, 0, 13, '#ffd652', w, 2);
+      px(ctx, 0, 15, '#780b10', w, 1);
     });
   }
 

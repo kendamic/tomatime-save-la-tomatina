@@ -15,6 +15,9 @@ export class InputManager {
 
     this._keys = new Set();
     this._jumpQueued = false;
+    this._dashQueued = false;
+    this._leftClickQueued = false;
+    this._grabQueued = false;
     this.mouseDown = { left: false, right: false };
 
     this._lockListeners = new Set();
@@ -64,6 +67,18 @@ export class InputManager {
       this._jumpQueued = true;
     }
 
+    if (
+      (code === 'ShiftLeft' || code === 'ShiftRight') &&
+      !event.repeat &&
+      this.controls.isLocked
+    ) {
+      this._dashQueued = true;
+    }
+
+    if (code === 'KeyF' && !event.repeat && this.controls.isLocked) {
+      this._grabQueued = true;
+    }
+
     this._keys.add(code);
   }
 
@@ -73,7 +88,10 @@ export class InputManager {
 
   _handleMouseDown(event) {
     if (!this.controls.isLocked) return;
-    if (event.button === 0) this.mouseDown.left = true;
+    if (event.button === 0) {
+      this.mouseDown.left = true;
+      this._leftClickQueued = true;
+    }
     if (event.button === 2) this.mouseDown.right = true;
   }
 
@@ -89,6 +107,9 @@ export class InputManager {
   _clearInputs() {
     this._keys.clear();
     this._jumpQueued = false;
+    this._dashQueued = false;
+    this._leftClickQueued = false;
+    this._grabQueued = false;
     this.mouseDown.left = false;
     this.mouseDown.right = false;
   }
@@ -124,6 +145,27 @@ export class InputManager {
   consumeJump() {
     if (!this._jumpQueued) return false;
     this._jumpQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} */
+  consumeDash() {
+    if (!this._dashQueued) return false;
+    this._dashQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} */
+  consumeLeftClick() {
+    if (!this._leftClickQueued) return false;
+    this._leftClickQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} */
+  consumeGrab() {
+    if (!this._grabQueued) return false;
+    this._grabQueued = false;
     return true;
   }
 

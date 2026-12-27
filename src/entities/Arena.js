@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARENA, COLORS } from '../config/constants.js';
+import { ARENA, COLORS, PLAYER, PROJECTILES } from '../config/constants.js';
 
 /** Deterministic PRNG so street layout & decorations stay handcrafted and repeatable. */
 function mulberry32(seed) {
@@ -34,6 +34,8 @@ export class Arena {
     this._buntingStrings = [];
     this._bouncyAwnings = [];
     this._looseProps = [];
+    this._pickableTomatoes = [];
+    this._highlightedTomato = null;
     this._motes = null;
     this._escapeGlowMat = null;
     this._lanternGlows = [];
@@ -181,6 +183,10 @@ export class Arena {
       }),
       rope: new THREE.MeshBasicMaterial({
         color: 0x3d2c22,
+      }),
+      tomatoHighlight: new THREE.MeshBasicMaterial({
+        color: 0xffe566,
+        side: THREE.BackSide,
       }),
       escapeGlow: new THREE.MeshBasicMaterial({
         map: t.repeat(t.glowMarker, 6, 1),
@@ -782,20 +788,42 @@ export class Arena {
       }
     }
 
-    // Vibrant heaped pile of red tomatoes on top of the cart
-    const tomatoGeo = new THREE.BoxGeometry(0.68, 0.56, 0.68);
+    // Interactive pickable pixel-art tomato spheres resting atop the cart!
+    const tomatoGeo = new THREE.SphereGeometry(0.35, 8, 6);
+    const highlightGeo = new THREE.SphereGeometry(0.42, 8, 6);
+    const stemGeo = new THREE.BoxGeometry(0.11, 0.14, 0.11);
     const pileOffsets = [
-      [-0.7, 1.72, -1.2], [0.0, 1.74, -1.1], [0.7, 1.72, -1.2],
-      [-0.75, 1.72, 0.0], [0.0, 1.76, 0.0], [0.75, 1.72, 0.0],
-      [-0.65, 1.72, 1.15], [0.1, 1.74, 1.1], [0.7, 1.72, 1.15],
-      [-0.3, 2.22, -0.55], [0.35, 2.2, 0.45], [0.0, 2.28, -0.05],
+      [-0.72, 1.78, -1.25], [0.0, 1.82, -1.15], [0.72, 1.78, -1.25],
+      [-0.75, 1.78, 0.0], [0.0, 1.84, 0.0], [0.75, 1.78, 0.0],
+      [-0.7, 1.78, 1.2], [0.08, 1.82, 1.15], [0.72, 1.78, 1.2],
+      [-0.32, 2.28, -0.58], [0.34, 2.26, 0.48], [0.0, 2.34, -0.05],
     ];
     for (const [tx, ty, tz] of pileOffsets) {
-      const tom = new THREE.Mesh(tomatoGeo, this.mats.tomato);
-      tom.position.set(tx, ty, tz);
-      tom.rotation.y = tx + tz;
-      tom.castShadow = true;
-      g.add(tom);
+      const tomGroup = new THREE.Group();
+      tomGroup.position.set(tx, ty, tz);
+
+      const sphere = new THREE.Mesh(tomatoGeo, this.mats.tomato);
+      sphere.castShadow = true;
+      tomGroup.add(sphere);
+
+      const stem = new THREE.Mesh(stemGeo, this.mats.leaf);
+      stem.position.y = 0.34;
+      tomGroup.add(stem);
+
+      const highlight = new THREE.Mesh(highlightGeo, this.mats.tomatoHighlight);
+      highlight.visible = false;
+      tomGroup.add(highlight);
+
+      g.add(tomGroup);
+
+      this._pickableTomatoes.push({
+        mesh: tomGroup,
+        highlight,
+        worldPos: new THREE.Vector3(cx + tx, ty, cz + tz),
+        available: true,
+        respawnTimer: 0,
+        popScale: 1,
+      });
     }
 
     this.group.add(g);
@@ -1142,6 +1170,88 @@ export class Arena {
         }
       }
     }
+    // 6. Respawn picked cart tomatoes cleanly after 4 seconds with subtle pop-in animation
+    for (let i = 0; i < this._pickableTomatoes.length; i++) {
+      const t = this._pickableTomatoes[i];
+      if (!t.available) {
+        t.respawnTimer -= delta;
+        if (t.respawnTimer <= 0) {
+          t.available = true;
+          t.mesh.visible = true;
+          t.popScale = 0.2;
+          t.mesh.scale.setScalar(t.popScale);
+        }
+      } else if (t.popScale < 1) {
+        t.popScale = Math.min(1, t.popScale + delta * 4.5);
+        t.mesh.scale.setScalar(t.popScale);
+      }
+    }
+  }
+
+  /**
+   * Finds the closest available cart tomato within maxDist that the player is aiming near.
+   * Updates the golden highlight outline automatically.
+   * @param {THREE.Camera} camera
+   * @param {number} [maxDist=PLAYER.GRAB_DISTANCE]
+   * @returns {object | null}
+   */
+  findNearestPickableTomato(camera, maxDist = PLAYER.GRAB_DISTANCE) {
+    if (!this._tmpCamDir) {
+      this._tmpCamDir = new THREE.Vector3();
+      this._tmpToTom = new THREE.Vector3();
+    }
+    const camPos = camera.position;
+    camera.getWorldDirection(this._tmpCamDir);
+
+    let best = null;
+    let bestScore = -Infinity;
+    const maxDistSq = maxDist * maxDist;
+
+    for (let i = 0; i < this._pickableTomatoes.length; i++) {
+      const t = this._pickableTomatoes[i];
+      if (!t.available) continue;
+
+      const distSq = camPos.distanceToSquared(t.worldPos);
+      if (distSq > maxDistSq) continue;
+
+      this._tmpToTom.subVectors(t.worldPos, camPos).normalize();
+      const dot = this._tmpCamDir.dot(this._tmpToTom);
+      if (dot < 0.85) continue; // Must be aiming near the tomato
+
+      // Favor closer crosshair alignment + distance
+      const score = dot * 3.0 - Math.sqrt(distSq) * 0.25;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+
+    this.setHighlightedTomato(best);
+    return best;
+  }
+
+  /** @param {object | null} item */
+  setHighlightedTomato(item) {
+    if (this._highlightedTomato && this._highlightedTomato !== item) {
+      this._highlightedTomato.highlight.visible = false;
+    }
+    this._highlightedTomato = item;
+    if (item && item.available) {
+      item.highlight.visible = true;
+    }
+  }
+
+  /** Picks a cart tomato up into the player's hand and schedules its 4s respawn. */
+  pickTomato(item) {
+    if (!item || !item.available) return false;
+    item.available = false;
+    item.respawnTimer = PROJECTILES.RESPAWN_TIME;
+    item.highlight.visible = false;
+    item.mesh.visible = false;
+    if (this._highlightedTomato === item) {
+      this._highlightedTomato = null;
+    }
+    return true;
   }
 
   /**

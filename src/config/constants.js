@@ -67,18 +67,40 @@ export const PLAYER = Object.freeze({
   EYE_HEIGHT: 1.72,
   HEIGHT: 1.85,
   HALF_WIDTH: 0.42, // AABB collision half-extent
-  WALK_SPEED: 8.6,
-  SPRINT_SPEED: 13.0,
-  ACCELERATION: 55.0,
-  AIR_ACCELERATION: 22.0,
-  DAMPING: 13.0,
-  JUMP_VELOCITY: 9.0,
-  BOUNCE_VELOCITY: 16.8,
+  WALK_SPEED: 8.4,
+  SPRINT_SPEED: 8.4, // Balanced single base speed; Shift is dedicated slide-dash
+  SURF_SPEED_MULTIPLIER: 1.3, // Controllable 1.3x speed boost on red tomato paint
+  ACCELERATION: 72.0, // Snappy instant "Roblox Rivals"-style acceleration
+  AIR_ACCELERATION: 28.0,
+  DAMPING: 18.0, // Crisp instant stopping
+  JUMP_VELOCITY: 8.8,
+  BOUNCE_VELOCITY: 16.5,
   GRAVITY: 22.5,
   COYOTE_TIME: 0.12, // 120ms ledge forgiveness
   JUMP_BUFFER: 0.11, // 110ms pre-landing jump queue
   STEP_HEIGHT: 0.32, // Smooth auto-step onto sidewalks & low edges
-  FOV: 78,
+
+  // Smooth, flowing 0.38s Shift crouch-slide
+  DASH_DURATION: 0.38, // Longer flowing glide
+  DASH_COOLDOWN: 1.2, // Responsive cooldown
+  DASH_SPEED: 16.5, // Strong initial slide push gliding organically into walk speed
+  DASH_RED_BOOST: 1.2, // ~20% further slicker glide on red tomato paint
+  SLIDE_EYE_DIP: 0.8, // Smooth low camera drop toward road during slide
+  SLIDE_ROLL_DEG: 5.0, // Fluid 5-degree side tilt during slide
+
+  // Subtle dynamic speed feel
+  FOV: 75, // Normal FOV
+  SURF_FOV: 81, // On red pulp
+  DASH_FOV: 86, // Mid crouch-slide
+  THROW_FOV_PUNCH: 3.2, // Quick micro FOV punch on forceful tomato release
+  FOV_LERP_SPEED: 13.0,
+  STRAFE_ROLL_DEG: 2.0, // Light 2-degree strafe tilt
+  LAND_DIP_MAX: 0.22,
+
+  GRAB_DISTANCE: 4.0, // Max reach to grab cart tomatoes
+  THROW_SPEED: 40.0, // Fast, forceful power throw (38-42 u/s)
+  THROW_UP_BOOST: 2.2, // Crisp flatter power-throw arc
+
   NEAR: 0.12,
   FAR: 360,
   SPAWN: Object.freeze({ x: 0, y: 1.72, z: 8.6 }),
@@ -100,19 +122,26 @@ export const LOOP = Object.freeze({
   SLOW_TIME_SCALE: 0.12,
 });
 
-// Reserved configuration sections for upcoming phases
+// Turf painting system (Phase 2 Splatoon pixel overlay)
 export const TURF = Object.freeze({
-  CANVAS_WIDTH: 512,
-  CANVAS_HEIGHT: 2048,
-  SPLAT_BASE_RADIUS: 18,
+  CANVAS_WIDTH: 256, // 8 px/unit matching 32x170 street ratio exactly
+  CANVAS_HEIGHT: 1360,
+  OVERLAY_Y: 0.03,
+  RED_CORE: '#E62E2D',
+  RED_BORDER: '#B31919',
+  WET_COLOR: 'rgba(100, 220, 255, 0.35)',
+  SPLAT_BASE_RADIUS: 2.4, // World units
+  COVERAGE_STRIDE: 4,
   WIN_COVERAGE_RATIO: 0.65,
 });
 
 export const PROJECTILES = Object.freeze({
-  SPEED: 30,
-  GRAVITY: 14,
+  SPEED: 40,
+  GRAVITY: 13.0, // Flatter forceful arc
   MAX_ACTIVE: 56,
-  LIFETIME: 4.0,
+  LIFETIME: 4.5,
+  SPLAT_RADIUS: 3.1, // Bigger chunky floor splat on power-throw impact
+  RESPAWN_TIME: 4.0, // Cart tomato respawn duration in seconds
 });
 
 export const BOSS = Object.freeze({
