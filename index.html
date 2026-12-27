@@ -16,27 +16,99 @@
       #game-container { position: fixed; inset: 0; width: 100%; height: 100%; }
       #game-container canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 
-      /* Entry overlay */
+      /* Corner Mute Badge */
+      #hud-mute-btn {
+        position: fixed; top: 0.8rem; left: 0.9rem; z-index: 40;
+        display: inline-flex; align-items: center; gap: 0.35rem;
+        padding: 0.36rem 0.65rem;
+        border: 2px solid #1e1b1d;
+        background: rgba(255, 250, 236, 0.92);
+        box-shadow: 3px 3px 0 #1e1b1d;
+        color: #1e1b1d;
+        font-size: 0.7rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+        cursor: pointer;
+      }
+      #hud-mute-btn:hover { background: #fff3b0; }
+      #hud-mute-btn.is-muted { background: #3b3538; color: #ff8e8e; }
+
+      /* Live-3D Megabonk Title Overlay */
       #hud-overlay {
         position: fixed; inset: 0; z-index: 25;
         display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-        padding: 1.5rem 1.5rem clamp(1.2rem, 3.8vh, 2.3rem);
+        padding: 1.2rem 1.2rem clamp(1rem, 2.8vh, 1.85rem);
         text-align: center;
-        background: linear-gradient(to top, rgba(30, 27, 29, 0.42) 0%, rgba(30, 27, 29, 0.14) 30%, rgba(30, 27, 29, 0) 58%);
-        transition: opacity 0.22s ease, visibility 0.22s ease;
+        background: linear-gradient(to top, rgba(24, 18, 20, 0.56) 0%, rgba(24, 18, 20, 0.22) 34%, rgba(24, 18, 20, 0) 64%);
+        transition: opacity 0.2s ease, visibility 0.2s ease;
         cursor: pointer;
       }
       #hud-overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-      .hud-footer { display: flex; flex-direction: column; align-items: center; gap: 0.78rem; }
-      .hud-title { font-size: clamp(2.2rem, 4.8vw, 3.5rem); font-weight: 900; letter-spacing: 0.14em; line-height: 1; color: #fffaf0; text-transform: uppercase; text-shadow: 0 3px 0 #1e1b1d, 3px 3px 0 #1e1b1d, 0 8px 22px rgba(30, 27, 29, 0.55); }
+      .hud-footer { display: flex; flex-direction: column; align-items: center; gap: 0.62rem; max-width: 960px; }
+      .hud-title {
+        font-size: clamp(2.4rem, 5.2vw, 3.85rem); font-weight: 900; letter-spacing: 0.14em; line-height: 0.96;
+        color: #fffaf0; text-transform: uppercase;
+        text-shadow: 0 4px 0 #1e1b1d, 4px 4px 0 #1e1b1d, 0 10px 26px rgba(30, 27, 29, 0.6);
+      }
       .hud-title span { color: #ff3b3f; }
-      .hud-subtitle { font-size: clamp(0.76rem, 1.25vw, 0.94rem); font-weight: 800; letter-spacing: 0.34em; text-transform: uppercase; color: #ffd670; text-shadow: 0 2px 0 #1e1b1d; }
-      .hud-cta { padding: 0.85rem 2.2rem; border: 2px solid #1e1b1d; background: #c81d25; color: #faf6ef; font-size: 0.92rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; box-shadow: 5px 5px 0 #1e1b1d; transition: transform 0.12s ease, box-shadow 0.12s ease; }
-      .hud-cta:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 #1e1b1d; }
+      .hud-subtitle {
+        font-size: clamp(0.76rem, 1.3vw, 0.96rem); font-weight: 900; letter-spacing: 0.34em; text-transform: uppercase;
+        color: #ffd670; text-shadow: 0 2px 0 #1e1b1d, 2px 2px 0 #1e1b1d;
+      }
+
+      /* 1-Glance Visual Tomato Legend (4 crisp color-coded badges) */
+      .tomato-legend {
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 0.48rem;
+        margin-top: 0.08rem;
+      }
+      .legend-badge {
+        display: inline-flex; align-items: center; gap: 0.45rem;
+        padding: 0.32rem 0.62rem;
+        border: 2px solid #1e1b1d;
+        background: rgba(255, 250, 238, 0.92);
+        box-shadow: 3px 3px 0 #1e1b1d;
+        color: #1e1b1d; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+        text-align: left;
+      }
+      .legend-badge b { display: block; font-size: 0.68rem; font-weight: 900; letter-spacing: 0.08em; }
+      .legend-badge span { display: block; font-size: 0.58rem; font-weight: 700; color: #4a4245; text-transform: none; letter-spacing: 0.02em; }
+      .leg-icon { width: 16px; height: 16px; flex: 0 0 16px; border: 2px solid #1e1b1d; }
+      .leg-soft { border-radius: 50%; background: #ff3329; }
+      .leg-hard {
+        background: #5c0014; transform: rotate(45deg);
+        box-shadow: 0 0 0 2px #ffe033;
+      }
+      .leg-chili {
+        border-radius: 50% 0 50% 50%; transform: rotate(-45deg);
+        background: linear-gradient(135deg, #ffe600 0%, #ff6a00 100%);
+      }
+      .leg-bomb {
+        border-radius: 50%; background: #1d2438;
+        box-shadow: 0 0 0 2px #00f0ff;
+      }
+
+      @keyframes ctaPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+      .hud-cta {
+        padding: 0.82rem 2.35rem;
+        border: 2.5px solid #1e1b1d;
+        background: linear-gradient(180deg, #ff3b3f 0%, #c81d25 100%);
+        color: #faf6ef; font-size: 0.96rem; font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase;
+        cursor: pointer; box-shadow: 5px 5px 0 #1e1b1d;
+        transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      }
+      .hud-cta.is-pulsing { animation: ctaPulse 1.6s ease-in-out infinite; }
+      .hud-cta:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 #1e1b1d; filter: brightness(1.08); }
       .hud-cta:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #1e1b1d; }
-      .hud-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem 0.9rem; padding: 0.45rem 0.9rem; border: 1.5px solid rgba(30, 27, 29, 0.22); background: rgba(250, 246, 239, 0.88); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #1e1b1d; }
-      .hud-key { display: inline-block; padding: 0.14rem 0.36rem; margin-right: 0.24rem; border: 1.5px solid #1e1b1d; background: #ffffff; font-size: 0.65rem; font-weight: 800; }
-      .hud-error { min-height: 1rem; font-size: 0.78rem; font-weight: 700; color: #ffbaba; text-shadow: 0 1px 0 #1e1b1d; }
+      .hud-cta.is-secondary { background: #2b272a; }
+      .hud-cta.is-gold { background: linear-gradient(180deg, #ffd645 0%, #e59e12 100%); color: #1e1b1d; }
+
+      .hud-controls {
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 0.38rem 0.72rem;
+        padding: 0.38rem 0.82rem;
+        border: 2px solid #1e1b1d;
+        background: rgba(250, 246, 239, 0.9);
+        font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #1e1b1d;
+      }
+      .hud-key { display: inline-block; padding: 0.1rem 0.32rem; margin-right: 0.2rem; border: 1.5px solid #1e1b1d; background: #ffffff; font-size: 0.62rem; font-weight: 900; }
+      .hud-error { min-height: 0.9rem; font-size: 0.75rem; font-weight: 800; color: #ffbaba; text-shadow: 0 1px 0 #1e1b1d; }
 
       /* Screen-edge effects */
       #slowmo-vignette { position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(28, 4, 8, 0) 42%, rgba(80, 10, 18, 0.36) 78%, rgba(120, 8, 18, 0.72) 100%); transition: opacity 0.14s ease; }
@@ -80,7 +152,7 @@
       #rush-aura.is-active { opacity: 1; animation: kaioFlame 0.18s steps(2) infinite; }
       #rush-aura.is-chili { border-color: rgba(255, 178, 28, 0.82); box-shadow: inset 0 0 95px rgba(255, 122, 18, 0.88), inset 0 0 34px rgba(255, 232, 74, 0.85); }
 
-      /* Clean center crosshair ONLY (Spider-Sense completely removed!) */
+      /* Clean center crosshair ONLY */
       #crosshair { position: fixed; top: 50%; left: 50%; z-index: 14; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 59, 48, 0.95); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95); transform: translate(-50%, -50%); pointer-events: none; opacity: 0; }
       #crosshair.is-visible { opacity: 1; }
       #crosshair.is-catch { width: 16px; height: 16px; background: transparent; border: 2.5px solid #ffd84a; box-shadow: 0 0 12px rgba(255, 216, 74, 0.95), 0 0 0 1.5px #1e1b1d; }
@@ -91,7 +163,7 @@
       #hud-grab-prompt.is-catch { background: #ffd84a; color: #1e1b1d; }
       #hud-grab-prompt.is-dodge { background: #00f0ff; color: #091d24; }
 
-      /* Top-center Boss Cluster: Mayor HP Bar + Bus Progress Tracker + Stage + Callout */
+      /* Top-center Boss Cluster */
       #hud-top-center {
         position: fixed; top: 0.85rem; left: 50%; z-index: 14; transform: translateX(-50%);
         display: flex; flex-direction: column; align-items: center; gap: 0.36rem;
@@ -112,7 +184,6 @@
       .boss-hp-bar { width: 100%; height: 12px; border: 2px solid #1e1b1d; background: #2c2529; overflow: hidden; }
       #hud-boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a2a, #ff7b29); transition: width 0.1s ease; }
 
-      /* Bus Progress Tracker (START -> CITY HALL) */
       .bus-track-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.36rem; font-size: 0.58rem; color: #c7d9f5; letter-spacing: 0.1em; }
       .bus-track { position: relative; flex: 1; height: 6px; background: rgba(255, 255, 255, 0.22); border: 1px solid #0b101a; }
       #hud-bus-icon { position: absolute; top: 50%; left: 0%; width: 14px; height: 10px; background: #00e1ff; border: 1.5px solid #1e1b1d; transform: translate(-50%, -50%); }
@@ -129,7 +200,7 @@
       #hud-style-bar { width: 96px; height: 6px; background: rgba(255, 255, 255, 0.2); overflow: hidden; margin-top: 0.2rem; }
       #hud-style-fill { height: 100%; width: 0%; background: #ffd645; }
 
-      /* Bottom-left cluster (HP, Slow-Mo, SHIFT Slide, Eat Badge when holding Hard Tomato) */
+      /* Bottom-left cluster */
       #game-hud { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 0.45rem; padding: 1.15rem 1.35rem; opacity: 0; }
       #game-hud.is-visible { opacity: 1; }
 
@@ -161,23 +232,45 @@
       .ghud-bar-sweep { position: absolute; inset: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); opacity: 0; }
       #hud-dash-panel.is-red-boost .ghud-bar-sweep { opacity: 1; animation: barSweep 1.15s ease-in-out infinite; }
 
+      /* Dedicated ESC Pause Overlay */
+      #hud-pause-overlay {
+        position: fixed; inset: 0; z-index: 28;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+        background: rgba(20, 16, 20, 0.68);
+        backdrop-filter: blur(2px);
+        color: #fffaf0; text-align: center; text-transform: uppercase; letter-spacing: 0.14em;
+        opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.18s ease;
+      }
+      #hud-pause-overlay.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+      .pause-card {
+        display: flex; flex-direction: column; align-items: center; gap: 0.85rem;
+        padding: 1.65rem 2.2rem;
+        border: 3px solid #1e1b1d;
+        background: rgba(28, 24, 30, 0.94);
+        box-shadow: 8px 8px 0 #1e1b1d;
+      }
+      .pause-title { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 900; color: #ffd670; text-shadow: 0 3px 0 #1e1b1d; }
+      .pause-actions { display: flex; flex-direction: column; gap: 0.65rem; min-width: 220px; }
+
       /* Victory / Defeat Result Modal */
       #hud-end-overlay {
         position: fixed; inset: 0; z-index: 30;
-        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem;
-        background: rgba(24, 16, 18, 0.78);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem;
+        background: rgba(24, 16, 18, 0.82);
         color: #fffaf0; text-align: center; text-transform: uppercase; letter-spacing: 0.14em;
         opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.22s ease;
       }
       #hud-end-overlay.is-visible { opacity: 1; visibility: visible; pointer-events: auto; }
       #hud-end-title { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 900; text-shadow: 0 4px 0 #1e1b1d; }
       #hud-end-sub { font-size: 0.95rem; font-weight: 800; color: #ffd670; }
-      #hud-end-stats { display: flex; gap: 1.5rem; font-size: 0.86rem; font-weight: 800; padding: 0.65rem 1.3rem; border: 2px solid #fffaf0; background: rgba(0, 0, 0, 0.35); }
-      .end-buttons { display: flex; gap: 1rem; margin-top: 0.5rem; }
+      #hud-end-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem 1.4rem; font-size: 0.82rem; font-weight: 800; padding: 0.72rem 1.35rem; border: 2px solid #fffaf0; background: rgba(0, 0, 0, 0.35); }
+      .end-buttons { display: flex; gap: 1rem; margin-top: 0.45rem; }
     </style>
   </head>
   <body>
     <div id="game-container" aria-label="TOMATIME 3D Viewport"></div>
+    <button id="hud-mute-btn" type="button" aria-label="Toggle audio mute">SFX ON [M]</button>
+
     <div id="slowmo-vignette" aria-hidden="true"></div>
     <div id="damage-flash" aria-hidden="true"></div>
     <div id="radial-speed-lines" aria-hidden="true"></div>
@@ -225,33 +318,67 @@
       </div>
     </div>
 
+    <div id="hud-pause-overlay" role="dialog" aria-modal="true" aria-label="Game Paused">
+      <div class="pause-card">
+        <h2 class="pause-title">Paused</h2>
+        <div class="pause-actions">
+          <button id="btn-resume" class="hud-cta" type="button">Resume</button>
+          <button id="btn-pause-restart" class="hud-cta is-secondary" type="button">Restart</button>
+          <button id="btn-pause-mute" class="hud-cta is-gold" type="button">Mute Audio [M]</button>
+        </div>
+      </div>
+    </div>
+
     <div id="hud-end-overlay" role="dialog" aria-modal="true">
       <h2 id="hud-end-title">La Tomatina Saved!</h2>
       <p id="hud-end-sub">El Alcalde Limpio was drenched!</p>
       <div id="hud-end-stats">
-        <span id="stat-time">Time: 0s</span>
-        <span id="stat-rank">Rank: D</span>
-        <span id="stat-kos">Thugs KO: 0</span>
+        <span id="stat-1">Time: 00:00</span>
+        <span id="stat-2">Peak Rank: D</span>
+        <span id="stat-3">Thugs KO: 0</span>
+        <span id="stat-4">Stage: 1</span>
       </div>
       <div class="end-buttons">
         <button id="btn-retry-stage" class="hud-cta" type="button">Play Again</button>
       </div>
     </div>
 
-    <div id="hud-overlay" role="dialog" aria-modal="true" aria-label="Enter Plaza">
+    <div id="hud-overlay" role="dialog" aria-modal="true" aria-label="TOMATIME Title Screen">
       <div class="hud-footer">
         <div class="hud-brand">
           <h1 class="hud-title">TOMA<span>TIME</span></h1>
           <p class="hud-subtitle">Save La Tomatina</p>
         </div>
-        <button id="hud-enter-btn" class="hud-cta" type="button">Click to Enter Plaza</button>
+
+        <div class="tomato-legend" aria-label="Tomato and hazard guide">
+          <div class="legend-badge">
+            <i class="leg-icon leg-soft" aria-hidden="true"></i>
+            <div><b>Normal Tomato</b><span>Paint speed-turf &amp; throw</span></div>
+          </div>
+          <div class="legend-badge">
+            <i class="leg-icon leg-hard" aria-hidden="true"></i>
+            <div><b>Hard Tomato</b><span>L-Click catch · Q Eat: Rush!</span></div>
+          </div>
+          <div class="legend-badge">
+            <i class="leg-icon leg-chili" aria-hidden="true"></i>
+            <div><b>Chili Tomato</b><span>Blast AoE / Mega Rush</span></div>
+          </div>
+          <div class="legend-badge">
+            <i class="leg-icon leg-bomb" aria-hidden="true"></i>
+            <div><b>Soap-Bomb</b><span>Dodge! Scrubs red paint</span></div>
+          </div>
+        </div>
+
+        <button id="hud-enter-btn" class="hud-cta is-pulsing" type="button">Play Now</button>
+
         <div class="hud-controls" aria-label="Controls">
-          <span><kbd class="hud-key">WASD</kbd>Move</span>
+          <span><kbd class="hud-key">WASD</kbd>Run</span>
           <span><kbd class="hud-key">SPACE x2</kbd>Double Jump</span>
           <span><kbd class="hud-key">SHIFT</kbd>Slide / Air Dunk</span>
-          <span><kbd class="hud-key">L-CLICK</kbd>Grab / Catch / Throw</span>
+          <span><kbd class="hud-key">L-CLICK</kbd>Catch / Throw</span>
           <span><kbd class="hud-key">Q</kbd>Eat Hard Tomato</span>
           <span><kbd class="hud-key">R-CLICK / E</kbd>Slow-Mo</span>
+          <span><kbd class="hud-key">M</kbd>Mute</span>
         </div>
         <p id="hud-error" class="hud-error" role="alert"></p>
       </div>

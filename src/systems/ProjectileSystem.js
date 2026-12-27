@@ -247,6 +247,7 @@ export class ProjectileSystem {
     if (proj.type === 'bomb') {
       this.turf.eraseSplat(x, z, PROJECTILES.BOMB_ERASE_RADIUS);
       this.turf.spawnDroplets(x, Math.max(0.2, y + 0.16), z, 18, 7.2, 'wet');
+      if (ctx?.onBombImpact) ctx.onBombImpact(x, y, z);
       return;
     }
     if (proj.type === 'chili_player') {
@@ -258,6 +259,7 @@ export class ProjectileSystem {
     if (hitFloor || y <= 1.8) this.turf.paintSplat(x, z, proj.splatRadius);
     const count = proj.source === 'player' ? 18 : proj.source === 'npc' ? 12 : 6;
     this.turf.spawnDroplets(x, Math.max(0.18, y + 0.15), z, count, proj.source === 'player' ? 7.8 : 4.8, 'red');
+    if (ctx?.onSplatImpact) ctx.onSplatImpact(x, y, z, proj.splatRadius, proj.source === 'civ');
     if ((proj.type === 'hard' || proj.type === 'hard_player' || proj.type === 'chili_hard') && ctx?.onCartCheck) {
       ctx.onCartCheck(x, z);
     }

@@ -719,6 +719,7 @@ export class Player {
         this.velocity.y = PLAYER.SLAM_VELOCITY;
       } else if (!this.isDashing && !this.isSlamming && this._dashCooldown <= 0) {
         this._triggerCrouchSlide(moveInput, x, feetY, z);
+        if (hooks.onSlide) hooks.onSlide(onRedStreet);
       }
     }
 
@@ -772,6 +773,7 @@ export class Player {
         this._coyoteTimer = 0;
         this._jumpBufferTimer = 0;
         this._jumpsRemaining = 1;
+        if (hooks.onJump) hooks.onJump(false, false);
         if (wasSliding) {
           this._slideJumpBoostTimer = 0.5;
           // Set slide-jump velocity cleanly TO the cap instead of adding onto existing speed!
@@ -798,6 +800,7 @@ export class Player {
         this._jumpBufferTimer = 0;
         this._throwFovPunch = Math.max(this._throwFovPunch, 2.4);
         if (this.turf) this.turf.spawnDroplets(x, feetY + 0.08, z, 6, 4.0, 'wet');
+        if (hooks.onJump) hooks.onJump(true, false);
       }
     }
 
@@ -932,6 +935,7 @@ export class Player {
           this._coyoteTimer = 0;
           landed = false;
           if (col.onBounce) col.onBounce();
+          if (hooks.onJump) hooks.onJump(false, true);
         } else {
           this.velocity.y = 0;
           landed = true;

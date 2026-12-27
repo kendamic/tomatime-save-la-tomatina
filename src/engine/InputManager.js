@@ -20,6 +20,7 @@ export class InputManager {
     this._grabQueued = false;
     this._eatQueued = false;
     this._respawnQueued = false;
+    this._muteQueued = false;
     this.mouseDown = { left: false, right: false };
 
     this._lockListeners = new Set();
@@ -91,6 +92,10 @@ export class InputManager {
       this._respawnQueued = true;
     }
 
+    if (code === 'KeyM' && !event.repeat) {
+      this._muteQueued = true;
+    }
+
     this._keys.add(code);
   }
 
@@ -124,6 +129,7 @@ export class InputManager {
     this._grabQueued = false;
     this._eatQueued = false;
     this._respawnQueued = false;
+    this._muteQueued = false;
     this.mouseDown.left = false;
     this.mouseDown.right = false;
   }
@@ -194,6 +200,13 @@ export class InputManager {
   consumeRespawn() {
     if (!this._respawnQueued) return false;
     this._respawnQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} Toggle audio mute (M key). */
+  consumeMute() {
+    if (!this._muteQueued) return false;
+    this._muteQueued = false;
     return true;
   }
 

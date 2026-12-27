@@ -1,12 +1,19 @@
 import { STAGE_THEMES, STYLE_RANKS } from '../config/constants.js';
 
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
 /**
- * Clean retro HUD (Phase 4 Surgical — Seamless 2-Stage Chase, no Spider-Sense, no stage buttons):
- * - Top-center: Mayor HP Bar + horizontal Bus Progress Tracker (Start -> City Hall) + callouts
- * - Right: Compact Style Rank Meter
- * - Bottom-left: HP, Slow-Mo (flashes on +45% kill refill!), SHIFT Slide bar, [Q] Eat Hard Tomato
- * - Center: Crisp crosshair ONLY (pulses CATCH! or DODGE! directly when aiming at incoming threat)
- * - Victory / Defeat overlays with single Play Again / Retry (R) button.
+ * Clean retro HUD (Phase 5 Final Polish):
+ * - Live-3D Title Screen with 1-glance 4-badge Tomato Legend & big pulsing PLAY NOW button
+ * - Dedicated ESC Pause Menu (RESUME, RESTART, MUTE / UNMUTE)
+ * - Corner Mute indicator synced with M key
+ * - Polished Victory (MM:SS, Peak Style Rank, Thugs KO, Stage Cleared) & Defeat overlays
+ * - All Phase 2 removals strictly preserved (no top-right surface text, painted %, or clicker).
  */
 export class HUDManager {
   constructor() {
@@ -14,6 +21,12 @@ export class HUDManager {
     this.enterButton = document.getElementById('hud-enter-btn');
     this.errorEl = document.getElementById('hud-error');
     this.crosshair = document.getElementById('crosshair');
+
+    this.muteBtn = document.getElementById('hud-mute-btn');
+    this.pauseOverlay = document.getElementById('hud-pause-overlay');
+    this.btnResume = document.getElementById('btn-resume');
+    this.btnPauseRestart = document.getElementById('btn-pause-restart');
+    this.btnPauseMute = document.getElementById('btn-pause-mute');
 
     this.gameHud = document.getElementById('game-hud');
     this.topCenter = document.getElementById('hud-top-center');
@@ -48,9 +61,10 @@ export class HUDManager {
     this.endOverlay = document.getElementById('hud-end-overlay');
     this.endTitle = document.getElementById('hud-end-title');
     this.endSub = document.getElementById('hud-end-sub');
-    this.statTime = document.getElementById('stat-time');
-    this.statRank = document.getElementById('stat-rank');
-    this.statKos = document.getElementById('stat-kos');
+    this.stat1 = document.getElementById('stat-1');
+    this.stat2 = document.getElementById('stat-2');
+    this.stat3 = document.getElementById('stat-3');
+    this.stat4 = document.getElementById('stat-4');
     this.btnRetry = document.getElementById('btn-retry-stage');
 
     this._calloutTimer = 0;
@@ -59,10 +73,14 @@ export class HUDManager {
     this._lastIsRushing = false;
     this._lastDashText = '';
     this._lastPromptMode = 'none';
-    this._lastRankId = '';
+    this._lastRankId = 'D';
+    this._lastRankIdx = 0;
     this._lastStage = -1;
 
     this._onEnterCallback = null;
+    this._onResumeCallback = null;
+    this._onRestartCallback = null;
+    this._onMuteToggleCallback = null;
     this._onRetryCallback = null;
 
     if (this.overlay) {
@@ -72,11 +90,38 @@ export class HUDManager {
         if (this._onEnterCallback) this._onEnterCallback();
       });
     }
+    if (this.enterButton) {
+      this.enterButton.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.clearError();
+        if (this._onEnterCallback) this._onEnterCallback();
+      });
+    }
+    if (this.btnResume) this.btnResume.addEventListener('click', () => this._onResumeCallback && this._onResumeCallback());
+    if (this.btnPauseRestart) this.btnPauseRestart.addEventListener('click', () => this._onRestartCallback && this._onRestartCallback());
+    if (this.btnPauseMute) this.btnPauseMute.addEventListener('click', () => this._onMuteToggleCallback && this._onMuteToggleCallback());
+    if (this.muteBtn) this.muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this._onMuteToggleCallback) this._onMuteToggleCallback();
+    });
     if (this.btnRetry) this.btnRetry.addEventListener('click', () => this._onRetryCallback && this._onRetryCallback());
   }
 
   onEnterClick(cb) { this._onEnterCallback = cb; }
+  onResumeClick(cb) { this._onResumeCallback = cb; }
+  onRestartClick(cb) { this._onRestartCallback = cb; }
+  onMuteToggle(cb) { this._onMuteToggleCallback = cb; }
   onRetryStage(cb) { this._onRetryCallback = cb; }
+
+  setMuted(muted) {
+    if (this.muteBtn) {
+      this.muteBtn.classList.toggle('is-muted', muted);
+      this.muteBtn.textContent = muted ? 'MUTED [M]' : 'SFX ON [M]';
+    }
+    if (this.btnPauseMute) {
+      this.btnPauseMute.textContent = muted ? 'Unmute Audio [M]' : 'Mute Audio [M]';
+    }
+  }
 
   showCallout(text, duration = 1.25, color = '#ffe66d') {
     if (!this.calloutEl) return;
@@ -95,32 +140,39 @@ export class HUDManager {
     if (this.endOverlay) this.endOverlay.classList.remove('is-visible');
   }
 
-  showVictory({ timeSec, rankId, kos }) {
+  showVictory({ timeSec, peakRankId, kos, stageCleared }) {
     if (!this.endOverlay) return;
+    if (this.pauseOverlay) this.pauseOverlay.classList.remove('is-visible');
     this.endTitle.textContent = 'La Tomatina Saved!';
     this.endTitle.style.color = '#ffe66d';
     this.endSub.textContent = 'El Alcalde Limpio was drenched!';
-    this.statTime.textContent = `Time: ${timeSec.toFixed(1)}s`;
-    this.statRank.textContent = `Rank: ${rankId}`;
-    this.statKos.textContent = `Thugs KO: ${kos}`;
+    this.stat1.textContent = `Time: ${formatClock(timeSec)}`;
+    this.stat2.textContent = `Peak Rank: ${peakRankId}`;
+    this.stat3.textContent = `Thugs KO: ${kos}`;
+    this.stat4.textContent = `Cleared: Stage ${stageCleared}`;
     this.btnRetry.textContent = 'Play Again';
     this.endOverlay.classList.add('is-visible');
   }
 
-  showDefeat(reason, { timeSec, rankId, kos }) {
+  showDefeat(reason, { timeSec, mayorHpPct, kos }) {
     if (!this.endOverlay) return;
+    if (this.pauseOverlay) this.pauseOverlay.classList.remove('is-visible');
     this.endTitle.textContent = reason === 'escaped' ? 'The Festival Was Cleaned!' : 'Knocked Out!';
     this.endTitle.style.color = '#ff4b4b';
     this.endSub.textContent = reason === 'escaped' ? 'The Mayor reached City Hall Gate!' : 'Overwhelmed by Hard Tomatoes!';
-    this.statTime.textContent = `Time: ${timeSec.toFixed(1)}s`;
-    this.statRank.textContent = `Rank: ${rankId}`;
-    this.statKos.textContent = `Thugs KO: ${kos}`;
+    this.stat1.textContent = `Mayor HP Left: ${Math.max(0, Math.round(mayorHpPct))}%`;
+    this.stat2.textContent = `Survived: ${formatClock(timeSec)}`;
+    this.stat3.textContent = `Thugs KO: ${kos}`;
+    this.stat4.textContent = reason === 'escaped' ? 'Bus Escaped' : 'Player KO';
     this.btnRetry.textContent = 'Retry (R)';
     this.endOverlay.classList.add('is-visible');
   }
 
   setLocked(locked, hasEntered = false) {
-    if (this.overlay) this.overlay.classList.toggle('is-hidden', locked);
+    // Show Title Card only before first entry; show clean ESC PAUSE overlay if unlocked after entering!
+    if (this.overlay) this.overlay.classList.toggle('is-hidden', locked || hasEntered);
+    if (this.pauseOverlay) this.pauseOverlay.classList.toggle('is-visible', !locked && hasEntered);
+
     if (this.crosshair) {
       this.crosshair.classList.toggle('is-visible', locked);
       if (!locked) this.crosshair.classList.remove('is-catch', 'is-dodge');
@@ -128,6 +180,7 @@ export class HUDManager {
     if (this.gameHud) this.gameHud.classList.toggle('is-visible', locked);
     if (this.topCenter) this.topCenter.classList.toggle('is-visible', locked);
     if (this.stylePanel) this.stylePanel.classList.toggle('is-visible', locked);
+
     if (!locked) {
       if (this.grabPrompt) this.grabPrompt.classList.remove('is-visible', 'is-catch', 'is-dodge');
       if (this.speedAura) this.speedAura.classList.remove('is-active');
@@ -141,9 +194,6 @@ export class HUDManager {
       this._lastOnRed = null;
       this._lastIsRushing = false;
       this._lastPromptMode = 'none';
-    }
-    if (this.enterButton && !locked) {
-      this.enterButton.textContent = hasEntered ? 'Click to Resume Plaza' : 'Click to Enter Plaza';
     }
   }
 
@@ -178,14 +228,17 @@ export class HUDManager {
     }
 
     let rank = STYLE_RANKS[0];
+    let rankIdx = 0;
     let nextMin = STYLE_RANKS[1].min;
     for (let i = STYLE_RANKS.length - 1; i >= 0; i--) {
       if (styleScore >= STYLE_RANKS[i].min) {
         rank = STYLE_RANKS[i];
+        rankIdx = i;
         nextMin = STYLE_RANKS[i + 1]?.min ?? rank.min + 35;
         break;
       }
     }
+    this._lastRankIdx = rankIdx;
     if (rank.id !== this._lastRankId && this.styleRankEl && this.styleLabelEl) {
       this._lastRankId = rank.id;
       this.styleRankEl.textContent = rank.id;
@@ -216,7 +269,6 @@ export class HUDManager {
     }
     if (this.damageFlash) this.damageFlash.style.opacity = damageFlash > 0.01 ? `${(damageFlash * 0.85).toFixed(2)}` : '0';
 
-    // Dynamic outer radial speed-lines scaled cleanly by real horizontal speed!
     if (this.radialSpeedLines) {
       if (inSlowMo || horizSpeed < 6.0) {
         this.radialSpeedLines.style.opacity = '0';
@@ -231,9 +283,7 @@ export class HUDManager {
     if (onRedPaint !== this._lastOnRed || Boolean(isRushing) !== this._lastIsRushing) {
       this._lastOnRed = onRedPaint;
       this._lastIsRushing = Boolean(isRushing);
-      if (this.dashPanel) {
-        this.dashPanel.classList.toggle('is-red-boost', onRedPaint || this._lastIsRushing);
-      }
+      if (this.dashPanel) this.dashPanel.classList.toggle('is-red-boost', onRedPaint || this._lastIsRushing);
       if (this.speedAura) this.speedAura.classList.toggle('is-active', onRedPaint || this._lastIsRushing);
     }
 
@@ -263,6 +313,7 @@ export class HUDManager {
   }
 
   getRankId() { return this._lastRankId || 'D'; }
+  getRankIndex() { return this._lastRankIdx || 0; }
   showError(msg) { if (this.errorEl) this.errorEl.textContent = msg; }
   clearError() { if (this.errorEl) this.errorEl.textContent = ''; }
   dispose() {}
