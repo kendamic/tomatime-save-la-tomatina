@@ -21,6 +21,7 @@ export class InputManager {
     this._eatQueued = false;
     this._respawnQueued = false;
     this._muteQueued = false;
+    this._skipTutorialQueued = false;
     this.mouseDown = { left: false, right: false };
 
     this._lockListeners = new Set();
@@ -96,6 +97,14 @@ export class InputManager {
       this._muteQueued = true;
     }
 
+    if (code === 'Tab' && this.controls.isLocked) {
+      event.preventDefault(); // Prevent browser focus jump during tutorial skip!
+      if (!event.repeat) this._skipTutorialQueued = true;
+    } else if (code === 'Tab' && !event.repeat) {
+      event.preventDefault();
+      this._skipTutorialQueued = true;
+    }
+
     this._keys.add(code);
   }
 
@@ -130,6 +139,7 @@ export class InputManager {
     this._eatQueued = false;
     this._respawnQueued = false;
     this._muteQueued = false;
+    this._skipTutorialQueued = false;
     this.mouseDown.left = false;
     this.mouseDown.right = false;
   }
@@ -207,6 +217,13 @@ export class InputManager {
   consumeMute() {
     if (!this._muteQueued) return false;
     this._muteQueued = false;
+    return true;
+  }
+
+  /** @returns {boolean} Skip interactive tutorial (TAB key). */
+  consumeSkipTutorial() {
+    if (!this._skipTutorialQueued) return false;
+    this._skipTutorialQueued = false;
     return true;
   }
 

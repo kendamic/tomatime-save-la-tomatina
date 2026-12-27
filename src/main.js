@@ -10,6 +10,7 @@ import { Civilian } from './entities/Civilian.js';
 import { MayorBoss } from './entities/MayorBoss.js';
 import { TurfSystem } from './systems/TurfSystem.js';
 import { ProjectileSystem } from './systems/ProjectileSystem.js';
+import { TutorialManager } from './systems/TutorialManager.js';
 import { HUDManager } from './ui/HUDManager.js';
 import { IntroCutscene } from './ui/IntroCutscene.js';
 
@@ -62,6 +63,9 @@ class Game {
     this.thugsKo = 0;
     this._victoryDelay = 0;
     this._menuTime = 0;
+    this.tutorialActive = false;
+    this.tutorialSeen = false;
+    this.combatGraceTimer = 0;
 
     this.sceneManager = new SceneManager(container);
     this.sound = new SoundManager();
@@ -83,6 +87,12 @@ class Game {
       1
     );
     this.hud = new HUDManager();
+    this.tutorial = new TutorialManager(
+      this.sceneManager.getScene(),
+      this.sceneManager.getTextures(),
+      this.hud,
+      this.sound
+    );
     this.cutscene = new IntroCutscene(
       this.sceneManager.renderer,
       this.sceneManager.getTextures(),
@@ -130,8 +140,19 @@ class Game {
           this.player.reset();
           this.turf.reset();
           this.projectiles.reset();
+          // Seed a welcoming splash of red paint right ahead of spawn for Step 1 Speed Slide!
+          this.turf.paintSplat(0, PLAYER.SPAWN.z - 6.0, 3.6);
+          this.turf.paintSplat(-2.2, PLAYER.SPAWN.z - 9.0, 2.8);
           this.state = GAME_STATE.PLAYING;
           this.hud.setLocked(true, true);
+          if (!this.tutorialSeen) {
+            this.tutorialSeen = true;
+            this.tutorialActive = true;
+            this.combatGraceTimer = 2.5;
+            this.tutorial.start(() => this._onTutorialFinished());
+          } else {
+            this.combatGraceTimer = 2.5;
+          }
           this.input.lock();
         });
         return;
@@ -190,10 +211,22 @@ class Game {
     });
   }
 
+  _onTutorialFinished() {
+    this.tutorialActive = false;
+    this.combatGraceTimer = 1.5; // Smooth 1.5s ramp-up before thugs start throwing!
+    this.hud.setTutorialVisible(false);
+    this.sound.playDistantBusHorn();
+    this.hud.showCallout("GO!! STOP THE MAYOR'S BUS!!", 2.0, '#ffe66d');
+  }
+
   _startStage(level = 1) {
     this.stageLevel = level;
     this.hasEntered = true;
+    this.tutorial.stop();
+    this.tutorialActive = false;
+    this.combatGraceTimer = 2.5; // Clean 2.5s spawn grace period on every restart!
     this.hud.hideEndScreen();
+    this.hud.setTutorialVisible(false);
     this.arena.buildStage(level);
     this.sceneManager.setStageLighting(level);
     this.turf.reset();
@@ -375,6 +408,7 @@ class Game {
         this._refillSlowMo(PLAYER.RUSH_STAMINA_REFILL, true);
         this._addStyle(res === 'chili' ? 36 : 26);
         this.hud.showCallout(res === 'chili' ? 'CHILI TOMA-RUSH!!' : 'TOMA-RUSH!!', 1.4, res === 'chili' ? '#ffcf33' : '#ff4742');
+        if (this.tutorialActive) this.tutorial.notifyRushActivated();
       } else if (res === 'not_hard') {
         this.hud.showCallout('NEED HARD TOMATO!', 0.9, '#ffd670');
       }
@@ -413,6 +447,7 @@ class Game {
             this._refillSlowMo(SLOWMO.CATCH_REFILL, true);
             this._addStyle(isCrit ? 30 : 18);
             if (isCrit) this.hud.showCallout('CRIT CATCH!', 1.0, '#ffe66d');
+            if (this.tutorialActive) this.tutorial.notifyHardTomatoCaught();
           }
           return 'none';
         }
@@ -485,8 +520,21 @@ class Game {
     this._allThugs.length = 0;
     for (const t of this.thugs) this._allThugs.push(t);
     for (const g of this.mayor.guards) this._allThugs.push(g);
+    const practiceThug = this.tutorial.getPracticeThug();
+    if (practiceThug) this._allThugs.push(practiceThug);
 
     if (this.state === GAME_STATE.PLAYING) {
+      // [TAB] instantly skips the interactive tutorial!
+      if (this.tutorialActive && this.input.consumeSkipTutorial()) {
+        this.tutorial.skip();
+      } else {
+        this.input.consumeSkipTutorial();
+      }
+
+      if (!this.tutorialActive && this.combatGraceTimer > 0) {
+        this.combatGraceTimer = Math.max(0, this.combatGraceTimer - rawDelta);
+      }
+
       this.runTime += rawDelta;
       this._updateSlowMo(rawDelta);
 
@@ -498,8 +546,14 @@ class Game {
 
       this.player.update(rawDelta, this.inSlowMo, {
         allColliders: this._allColliders,
-        onJump: (isDouble, isAwning) => this.sound.playJump(isDouble, isAwning),
-        onSlide: (onRed) => this.sound.playSlide(onRed),
+        onJump: (isDouble, isAwning) => {
+          this.sound.playJump(isDouble, isAwning);
+          if (isDouble && this.tutorialActive) this.tutorial.notifySlideOrDoubleJump();
+        },
+        onSlide: (onRed) => {
+          this.sound.playSlide(onRed);
+          if (this.tutorialActive) this.tutorial.notifySlideOrDoubleJump();
+        },
         onSlamDunk: (x, y, z, kind) => {
           this.turf.paintSplat(x, z, PLAYER.SLAM_SPLAT_RADIUS);
           this.turf.spawnDroplets(x, y + 0.3, z, 28, 10.0, 'red');
@@ -548,20 +602,27 @@ class Game {
 
       for (const civ of this.civilians) civ.update(worldDelta, this.player.getPosition(), this.projectiles);
 
-      for (const thug of this.thugs) {
-        thug.update(worldDelta, this.player.getPosition(), this.player.getVelocity(), this.projectiles, this.stageLevel, null, this._allColliders);
-      }
+      if (this.tutorialActive) {
+        // Hold off all regular thugs & Mayor's Bus during tutorial; update Practice Thug!
+        this.tutorial.update(rawDelta, { player: this.player, projectiles: this.projectiles });
+        this.mayor.update(0, rawDelta, this.player.getPosition(), this.player.getVelocity(), this.stageLevel, this._allColliders, null);
+      } else {
+        const allowThrow = this.combatGraceTimer <= 0;
+        for (const thug of this.thugs) {
+          thug.update(worldDelta, this.player.getPosition(), this.player.getVelocity(), this.projectiles, this.stageLevel, null, this._allColliders, allowThrow);
+        }
 
-      this.mayor.update(worldDelta, rawDelta, this.player.getPosition(), this.player.getVelocity(), this.stageLevel, this._allColliders, (mPos) => {
-        const dx = this.player.getPosition().x - mPos.x;
-        const dz = this.player.getPosition().z - mPos.z;
-        const len = Math.max(0.1, Math.hypot(dx, dz));
-        this.player.velocity.x += (dx / len) * 14;
-        this.player.velocity.z += (dz / len) * 14;
-        this.player.velocity.y = 6;
-        this.player.addShake(0.2);
-        this.sound.playSoapBomb();
-      });
+        this.mayor.update(worldDelta, rawDelta, this.player.getPosition(), this.player.getVelocity(), this.stageLevel, this._allColliders, (mPos) => {
+          const dx = this.player.getPosition().x - mPos.x;
+          const dz = this.player.getPosition().z - mPos.z;
+          const len = Math.max(0.1, Math.hypot(dx, dz));
+          this.player.velocity.x += (dx / len) * 14;
+          this.player.velocity.z += (dz / len) * 14;
+          this.player.velocity.y = 6;
+          this.player.addShake(0.2);
+          this.sound.playSoapBomb();
+        });
+      }
 
       this.projectiles.update(worldDelta, {
         allColliders: this._allColliders,
@@ -571,9 +632,11 @@ class Game {
         mayor: this.mayor,
         camera: this.sceneManager.getCamera(),
         onHitPlayer: (dmg) => {
+          if (this.tutorialActive) return; // Player invulnerable during tutorial!
           if (this.player.takeDamage(dmg)) this.sound.playDamage();
         },
         onBombHitPlayer: (pos) => {
+          if (this.tutorialActive) return;
           this.player.takeDamage(PROJECTILES.BOMB_DAMAGE, true);
           this.sound.playSoapBomb();
           this.sound.playDamage();
@@ -680,6 +743,7 @@ class Game {
 
   dispose() {
     this.loop.stop();
+    this.tutorial.dispose();
     this.cutscene.dispose();
     this.sound.dispose();
     this.hud.dispose();

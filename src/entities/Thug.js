@@ -406,7 +406,7 @@ export class Thug {
     this.root.rotation.y += diff * Math.min(1, worldDelta * speed);
   }
 
-  update(worldDelta, playerPos, playerVel, projectiles, stageLevel = 1, busPos = null, allColliders = null) {
+  update(worldDelta, playerPos, playerVel, projectiles, stageLevel = 1, busPos = null, allColliders = null, allowThrow = true) {
     if (worldDelta <= 0) return;
 
     if (this.isBodyguard && busPos && this.busOffset && this.state !== STATE_ELIMINATED) {
@@ -478,8 +478,8 @@ export class Thug {
         this._faceAngle(playerYaw, 9.0, worldDelta);
       }
 
-      // Transition to PLANT_AND_AIM when cooldown ready & clear shot exists!
-      if (this._throwCooldown <= 0 && dist <= THUG.THROW_RANGE && dist >= 10 && hasLOS) {
+      // Transition to PLANT_AND_AIM when cooldown ready, throwing allowed, & clear shot exists!
+      if (allowThrow && this._throwCooldown <= 0 && dist <= THUG.THROW_RANGE && dist >= 10 && hasLOS) {
         this.state = STATE_PLANT_AND_AIM;
         this._stateTimer = ai.telegraph;
         this._isMoving = false; // Firmly plant feet!

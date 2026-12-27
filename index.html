@@ -352,6 +352,46 @@
         font-size: 0.9rem; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
         color: #3b1c0a;
       }
+
+      /* Compact Top-Center 4-Step Live Tutorial Card */
+      #hud-tutorial-card {
+        display: none;
+        width: min(560px, 86vw);
+        padding: 0.56rem 0.88rem;
+        border: 2.5px solid #1e1b1d;
+        background: rgba(255, 250, 232, 0.96);
+        box-shadow: 5px 5px 0 #1e1b1d;
+        color: #1e1b1d;
+        text-align: left;
+        transition: background 0.14s ease, border-color 0.14s ease;
+      }
+      #hud-tutorial-card.is-visible { display: block; }
+      #hud-tutorial-card.is-step-done {
+        background: #d2ffcf;
+        border-color: #198754;
+        box-shadow: 5px 5px 0 #1e1b1d, 0 0 18px rgba(46, 213, 115, 0.85);
+      }
+      .tut-header {
+        display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
+        font-size: 0.72rem; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;
+        margin-bottom: 0.28rem;
+      }
+      .tut-step-title { color: #c81d25; }
+      .tut-skip { font-size: 0.62rem; color: #5f5558; letter-spacing: 0.08em; }
+      .tut-prompt {
+        font-size: 0.82rem; font-weight: 800; line-height: 1.38; color: #1e1b1d;
+      }
+      .tut-prompt kbd {
+        display: inline-block; padding: 0.08rem 0.34rem; margin: 0 0.08rem;
+        border: 1.5px solid #1e1b1d; background: #ffffff;
+        font-size: 0.7rem; font-weight: 900; box-shadow: 1px 1px 0 #1e1b1d;
+      }
+      .tut-prompt b { color: #b81720; }
+      .tut-prompt em { color: #5a4e46; font-style: normal; font-size: 0.74rem; }
+      .tut-progress { display: flex; gap: 0.32rem; margin-top: 0.42rem; }
+      .tut-seg { flex: 1; height: 6px; border: 1.5px solid #1e1b1d; background: #e3d8c1; }
+      .tut-seg.is-done { background: #2ed573; }
+      .tut-seg.is-active { background: #ffbe3b; }
     </style>
   </head>
   <body>
@@ -367,6 +407,19 @@
     <div id="hud-grab-prompt" aria-hidden="true">Click to Grab Tomato</div>
 
     <div id="hud-top-center" aria-hidden="true">
+      <div id="hud-tutorial-card" role="status" aria-live="polite">
+        <div class="tut-header">
+          <span id="tut-step-label" class="tut-step-title">STEP 1 / 4 — SPEED SLIDE</span>
+          <span class="tut-skip">[TAB] SKIP TUTORIAL</span>
+        </div>
+        <p id="tut-prompt" class="tut-prompt"></p>
+        <div class="tut-progress" aria-hidden="true">
+          <span class="tut-seg" data-seg="1"></span>
+          <span class="tut-seg" data-seg="2"></span>
+          <span class="tut-seg" data-seg="3"></span>
+          <span class="tut-seg" data-seg="4"></span>
+        </div>
+      </div>
       <div id="hud-boss-panel">
         <div class="boss-header">
           <span>El Alcalde Limpio</span>

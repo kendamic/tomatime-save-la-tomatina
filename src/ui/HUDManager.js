@@ -30,10 +30,15 @@ export class HUDManager {
 
     this.gameHud = document.getElementById('game-hud');
     this.topCenter = document.getElementById('hud-top-center');
+    this.bossPanel = document.getElementById('hud-boss-panel');
     this.bossFill = document.getElementById('hud-boss-fill');
     this.bossHpText = document.getElementById('hud-boss-hp-text');
     this.busIcon = document.getElementById('hud-bus-icon');
     this.stageBadge = document.getElementById('hud-stage-badge');
+    this.tutorialCard = document.getElementById('hud-tutorial-card');
+    this.tutStepLabel = document.getElementById('tut-step-label');
+    this.tutPrompt = document.getElementById('tut-prompt');
+    this.tutSegs = this.tutorialCard ? Array.from(this.tutorialCard.querySelectorAll('.tut-seg')) : [];
     this.calloutEl = document.getElementById('hud-callout');
     this.eatBadge = document.getElementById('hud-eat-badge');
 
@@ -69,6 +74,7 @@ export class HUDManager {
 
     this._calloutTimer = 0;
     this._refillFlashTimer = 0;
+    this._tutFlashTimer = 0;
     this._lastOnRed = null;
     this._lastIsRushing = false;
     this._lastDashText = '';
@@ -129,6 +135,30 @@ export class HUDManager {
     this.calloutEl.style.color = color;
     this.calloutEl.classList.add('is-visible');
     this._calloutTimer = duration;
+  }
+
+  setTutorialVisible(visible) {
+    if (this.tutorialCard) this.tutorialCard.classList.toggle('is-visible', visible);
+    if (this.bossPanel) this.bossPanel.style.display = visible ? 'none' : 'block';
+    if (this.stageBadge) this.stageBadge.style.display = visible ? 'none' : 'inline-block';
+  }
+
+  setTutorialStep(step, title, promptHtml) {
+    if (this.tutStepLabel) this.tutStepLabel.textContent = `STEP ${step} / 4 — ${title}`;
+    if (this.tutPrompt) this.tutPrompt.innerHTML = promptHtml;
+    for (const seg of this.tutSegs) {
+      const idx = Number(seg.dataset.seg);
+      seg.classList.toggle('is-done', idx < step);
+      seg.classList.toggle('is-active', idx === step);
+    }
+  }
+
+  flashTutorialComplete() {
+    this._tutFlashTimer = 0.4;
+    if (this.tutorialCard) this.tutorialCard.classList.add('is-step-done');
+    if (this.tutStepLabel && !this.tutStepLabel.textContent.startsWith('✓')) {
+      this.tutStepLabel.textContent = `✓ ${this.tutStepLabel.textContent}`;
+    }
   }
 
   flashSlowMoRefill() {
@@ -214,6 +244,11 @@ export class HUDManager {
     if (this._refillFlashTimer > 0) {
       this._refillFlashTimer = Math.max(0, this._refillFlashTimer - delta);
       if (this._refillFlashTimer <= 0 && this.slowMoPanel) this.slowMoPanel.classList.remove('is-refill-flash');
+    }
+
+    if (this._tutFlashTimer > 0) {
+      this._tutFlashTimer = Math.max(0, this._tutFlashTimer - delta);
+      if (this._tutFlashTimer <= 0 && this.tutorialCard) this.tutorialCard.classList.remove('is-step-done');
     }
 
     if (this.bossFill) this.bossFill.style.width = `${Math.max(0, (bossHp / bossMaxHp) * 100).toFixed(1)}%`;
